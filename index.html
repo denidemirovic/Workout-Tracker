@@ -1,0 +1,2673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Workout Tracker" />
+  <meta name="theme-color" content="#3D5D66" />
+  <title>Workout Tracker</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,400..700,0..1,-50..200" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-dark: #1E3A46;
+      --bg-teal: #3D5D66;
+      --bg-teal-deep: #2C4952;
+      --accent-mint: #8FBCC1;
+      --accent-coral: #D97A82;
+      --surface-light: #F7FAFB;
+      --surface-row: #EEF6F7;
+      --border-soft: #C9DCE0;
+      --text-ink: #1E3A46;
+      --text-muted: #3D5D66;
+      --tracker-cols: minmax(0, 1.75fr) 34px 48px 38px 56px 52px 50px;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior-y: contain;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--surface-row);
+      color: var(--text-ink);
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 500, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .tracker-grid,
+    .exercise-block-grid {
+      display: grid;
+      grid-template-columns: var(--tracker-cols);
+      align-items: stretch;
+      width: 100%;
+    }
+
+    .tracker-grid > div,
+    .exercise-block-grid > * {
+      min-width: 0;
+    }
+
+    .tracker-grid > div {
+      overflow: hidden;
+    }
+
+    .exercise-merged-cell {
+      grid-column: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-start;
+      overflow: hidden;
+      padding: 10px;
+    }
+
+    @media (min-width: 640px) {
+      .exercise-merged-cell {
+        padding: 10px 12px;
+      }
+    }
+
+    .day-tabs-scroll {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .day-tabs-scroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    .gym-input {
+      -moz-appearance: textfield;
+      appearance: textfield;
+      font-variant-numeric: tabular-nums;
+      min-width: 0;
+    }
+
+    .gym-input::-webkit-outer-spin-button,
+    .gym-input::-webkit-inner-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+
+    @media (hover: none) and (pointer: coarse), (max-width: 768px) {
+      input, select, textarea, .combo-input {
+        font-size: 16px !important;
+      }
+
+      #day-date {
+        font-size: 13px !important;
+      }
+
+      #exercises-container .gym-input {
+        line-height: 1;
+        padding-inline: 0;
+      }
+    }
+
+    .routine-combo-popover {
+      position: fixed;
+      top: 0;
+      left: 0;
+      z-index: 2147483647;
+      background: #ffffff;
+      border: 1px solid #8FBCC1;
+      border-radius: 12px;
+      box-shadow: 0 20px 45px rgba(30, 58, 70, 0.35);
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior: contain;
+      touch-action: pan-y;
+      max-height: 40dvh;
+    }
+  </style>
+</head>
+<body class="h-[100dvh] flex flex-col min-h-0 bg-[#EEF6F7] text-[#1E3A46]">
+  <!-- Main App Shell -->
+  <div id="tracker-view" class="h-[100dvh] w-full max-w-2xl mx-auto flex flex-col min-h-0 bg-[#F7FAFB] border-x border-[#8FBCC1]/60 shadow-sm">
+    <!-- Sticky Header -->
+    <header class="sticky top-0 z-30 shrink-0 bg-[#F7FAFB]/95 backdrop-blur-md border-b border-[#8FBCC1]/60">
+      <div class="bg-[#3D5D66] text-white px-2.5 sm:px-3 pt-2.5 pb-2 flex items-center justify-between gap-2 border-b border-[#1E3A46]/25">
+        <div class="min-w-0">
+          <h1 class="text-xs sm:text-sm font-extrabold tracking-tight text-white whitespace-nowrap">WORKOUT TRACKER</h1>
+          <p id="save-status" class="text-[10px] text-[#DCEBEC] truncate mt-0.5">Local offline log • Auto-saved</p>
+        </div>
+        <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
+          <button id="btn-routines" type="button" class="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 rounded-lg bg-[#1E3A46] hover:bg-[#2C4952] text-[10.5px] sm:text-[11px] font-semibold text-white border border-white/25 transition whitespace-nowrap">
+            Manage Routines
+          </button>
+          <button id="btn-a2hs" type="button" class="px-2 sm:px-2.5 py-1 rounded-lg bg-[#2C4952] hover:bg-[#1E3A46] text-[10.5px] sm:text-[11px] font-semibold text-white border border-white/20 transition whitespace-nowrap">
+            Home Screen
+          </button>
+          <button id="btn-backup" type="button" class="px-2 sm:px-2.5 py-1 rounded-lg bg-[#8FBCC1] text-[#1E3A46] hover:bg-[#A3C9CE] border border-[#DCEBEC]/60 text-[10.5px] sm:text-[11px] font-extrabold transition whitespace-nowrap">
+            Backup
+          </button>
+        </div>
+      </div>
+
+      <!-- Week & Utility Bar -->
+      <div class="px-2.5 py-2 bg-[#EEF6F7] border-b border-[#C9DCE0] flex items-center justify-between gap-1.5">
+        <div class="flex items-center gap-1 min-w-0">
+          <button id="btn-prev-week" type="button" class="w-7 h-7 rounded-lg border border-[#8FBCC1] bg-white hover:bg-[#DCEBEC] disabled:opacity-40 text-[#1E3A46] flex items-center justify-center transition shrink-0" aria-label="Previous week">
+            <span class="material-symbols-outlined text-[16px]">chevron_left</span>
+          </button>
+          <button id="btn-week-jump" type="button" class="rounded-lg border border-[#8FBCC1] bg-white hover:bg-[#DCEBEC] px-2 py-1 text-xs font-extrabold text-[#1E3A46] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3D5D66] whitespace-nowrap shrink-0">
+            Week <span id="week-number-label">1</span>
+          </button>
+          <button id="btn-next-week" type="button" class="w-7 h-7 rounded-lg border border-[#8FBCC1] bg-white hover:bg-[#DCEBEC] disabled:opacity-40 text-[#1E3A46] flex items-center justify-center transition shrink-0" aria-label="Next week">
+            <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+          </button>
+          <button id="btn-prev-mode" type="button" class="text-[11px] font-bold text-[#1E3A46] bg-[#8FBCC1]/45 hover:bg-[#8FBCC1]/65 border border-[#8FBCC1] px-1.5 py-0.5 rounded-md truncate transition">
+            Prev: by exercise
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1 shrink-0">
+          <button id="btn-copy-prev" type="button" class="px-2 py-1 rounded-lg bg-[#3D5D66] hover:bg-[#1E3A46] disabled:opacity-40 disabled:pointer-events-none text-white border border-[#2C4952] text-[11px] font-semibold transition whitespace-nowrap">
+            Copy Prev
+          </button>
+          <button id="btn-clear-day" type="button" class="px-2 py-1 rounded-lg bg-white hover:bg-[#D97A82]/15 text-[#9B2C3B] border border-[#D97A82]/60 text-[11px] font-semibold transition whitespace-nowrap">
+            Clear
+          </button>
+        </div>
+      </div>
+
+      <!-- Day Tabs -->
+      <nav id="day-tabs" class="day-tabs-scroll flex items-center gap-1 px-2 py-1.5 min-h-[40px] overflow-x-auto bg-[#F7FAFB] border-b border-[#C9DCE0]" aria-label="Workout Days"></nav>
+
+      <!-- Day Banner -->
+      <div id="day-banner" class="bg-[#8FBCC1] text-[#1E3A46] border-b border-[#3D5D66]/35 px-3 sm:px-3.5 py-2 flex flex-wrap sm:flex-nowrap items-center justify-between gap-2 pr-4">
+        <div class="min-w-0 flex-1">
+          <div class="flex items-center gap-1.5">
+            <div id="day-title" class="text-xs font-extrabold text-[#1E3A46] truncate"></div>
+            <span id="custom-badge" class="hidden shrink-0 px-1.5 py-0.5 rounded bg-[#1E3A46] text-white text-[9px] font-extrabold uppercase">Custom</span>
+          </div>
+          <div id="day-subtitle" class="text-[10px] text-[#2C4952] truncate"></div>
+        </div>
+        <div id="date-wrap" class="flex items-center gap-1.5 shrink-0 mr-2 sm:mr-3">
+          <label for="day-date" class="text-[10px] font-bold text-[#1E3A46]">Date:</label>
+          <input id="day-date" type="date" class="h-7 rounded-md border border-[#3D5D66]/50 bg-[#F7FAFB] px-1.5 text-xs font-medium text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#1E3A46]" />
+        </div>
+      </div>
+
+      <!-- 7-Column Headers -->
+      <div class="tracker-grid bg-[#3D5D66] text-white text-[10px] font-bold uppercase tracking-tight border-b border-[#1E3A46]/40">
+        <div class="px-2 py-1.5 flex items-center truncate">EXERCISE</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20">SETS</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20">REPS</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20">SET</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20">PREV</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20 bg-[#2C4952]">WT</div>
+        <div class="px-0.5 py-1.5 flex items-center justify-center border-l border-white/20 bg-[#2C4952]">REPS</div>
+      </div>
+    </header>
+
+    <!-- Scrollable Main -->
+    <main id="app-main" class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden w-full pb-24 bg-[#F7FAFB]">
+      <section id="exercises-container" class="divide-y divide-[#C9DCE0] w-full"></section>
+
+      <div id="day-actions" class="px-3 py-3 flex items-center justify-between gap-2 bg-[#F7FAFB]">
+        <button id="btn-add-exercise" type="button" class="flex-1 py-2.5 px-3 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold transition">
+          + Add Exercise
+        </button>
+        <button id="btn-reset-day-schedule" type="button" class="hidden py-2.5 px-3 rounded-xl bg-white hover:bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-xs font-semibold transition">
+          Reset Day
+        </button>
+      </div>
+
+      <section id="rest-day-card" class="hidden m-4 p-6 rounded-2xl bg-white border border-[#8FBCC1] text-center shadow-sm">
+        <div class="w-12 h-12 mx-auto mb-3 rounded-full bg-[#8FBCC1]/45 border border-[#3D5D66]/30 text-[#1E3A46] flex items-center justify-center">
+          <span class="material-symbols-outlined text-[24px]">self_improvement</span>
+        </div>
+        <h2 class="text-base font-extrabold text-[#1E3A46] tracking-tight">REST DAY</h2>
+        <p class="mt-1.5 text-xs text-[#3D5D66] leading-relaxed max-w-xs mx-auto">
+          No prescribed lifts today. Focus on sleep, hydration, protein intake, and light mobility.
+        </p>
+        <div class="mt-5 flex justify-center gap-2">
+          <button id="btn-rest-preview-d1" type="button" class="px-4 py-2 rounded-xl bg-[#3D5D66] text-white border border-[#2C4952] text-xs font-bold hover:bg-[#1E3A46] transition">
+            Preview Day 1
+          </button>
+          <button id="btn-rest-add-exercise" type="button" class="px-3.5 py-2 rounded-xl bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-xs font-semibold hover:bg-[#DCEBEC] transition">
+            + Add Exercise
+          </button>
+        </div>
+      </section>
+
+      <section id="session-notes-wrap" class="px-3 pt-2 pb-4 bg-[#F7FAFB]">
+        <div class="rounded-xl bg-white border border-[#C9DCE0] p-2.5 space-y-2">
+          <label for="day-notes" class="inline-block text-[10px] font-bold uppercase tracking-wide text-white bg-[#3D5D66] px-2 py-0.5 rounded">Session Notes</label>
+          <textarea id="day-notes" rows="2" placeholder="RPE, cues, equipment setup, sleep..." class="w-full rounded-lg border border-[#C9DCE0] bg-[#F7FAFB] px-2.5 py-1.5 text-xs text-[#1E3A46] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#3D5D66]"></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Confirm Modal -->
+  <div id="confirm-modal" class="fixed inset-0 z-[80] hidden bg-[#1E3A46]/55 backdrop-blur-[2px] flex items-center justify-center p-4">
+    <div class="w-full max-w-xs rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-2xl overflow-hidden">
+      <div class="p-4">
+        <h3 id="confirm-title" class="text-sm font-bold text-[#1E3A46]">Confirm Action</h3>
+        <p id="confirm-message" class="mt-1.5 text-xs text-[#3D5D66] leading-relaxed"></p>
+      </div>
+      <div class="px-4 py-3 bg-[#EEF6F7] border-t border-[#C9DCE0] flex items-center justify-end gap-2">
+        <button id="confirm-cancel-btn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-[#8FBCC1] hover:bg-[#DCEBEC] text-[#1E3A46] text-xs font-bold">Cancel</button>
+        <button id="confirm-ok-btn" type="button" class="px-3.5 py-2 rounded-xl bg-[#D97A82] hover:bg-[#C6656E] text-white border border-[#D97A82] text-xs font-extrabold">Confirm</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Manage Routines Modal -->
+  <div id="routines-modal" class="fixed inset-0 z-50 hidden bg-[#1E3A46]/60 backdrop-blur-[2px] flex items-start pt-2 sm:items-center sm:pt-4 justify-center p-2 sm:p-4">
+    <div class="w-full max-w-2xl max-h-[92dvh] rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-2xl overflow-hidden flex flex-col min-h-0">
+      <div class="bg-[#3D5D66] text-white px-3.5 py-2.5 flex items-center justify-between gap-2 shrink-0 border-b border-[#1E3A46]/30">
+        <div class="min-w-0">
+          <h2 class="text-sm sm:text-base font-extrabold tracking-tight text-white truncate">Manage Routines</h2>
+          <p class="text-[11px] text-[#DCEBEC] truncate">Library • Builder • Schedule</p>
+        </div>
+        <button type="button" data-close-modal="routines-modal" class="w-8 h-8 rounded-lg bg-[#1E3A46] text-white hover:bg-[#2C4952] border border-white/25 text-lg font-extrabold flex items-center justify-center shrink-0" aria-label="Close routines manager">&times;</button>
+      </div>
+
+      <div class="px-3 py-1.5 bg-[#EEF6F7] border-b border-[#C9DCE0] flex items-center gap-1.5 shrink-0" role="tablist">
+        <button id="tab-library" type="button" role="tab" aria-selected="true" data-routine-tab="library" class="flex-1 h-8 rounded-lg bg-[#1E3A46] text-white border border-[#1E3A46] text-xs font-extrabold transition">Library</button>
+        <button id="tab-builder" type="button" role="tab" aria-selected="false" data-routine-tab="builder" class="flex-1 h-8 rounded-lg bg-white text-[#1E3A46] border border-[#8FBCC1] hover:bg-[#DCEBEC] text-xs font-bold transition">Builder</button>
+        <button id="tab-schedule" type="button" role="tab" aria-selected="false" data-routine-tab="schedule" class="flex-1 h-8 rounded-lg bg-white text-[#1E3A46] border border-[#8FBCC1] hover:bg-[#DCEBEC] text-xs font-bold transition">Schedule</button>
+      </div>
+
+      <div class="px-3 py-1 bg-[#8FBCC1]/45 border-b border-[#8FBCC1]/60 flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0 flex items-center gap-1.5">
+          <span class="px-1.5 py-0.5 rounded bg-[#1E3A46] text-white text-[9px] font-extrabold uppercase tracking-wide shrink-0">Active</span>
+          <span id="routines-active-name" class="text-[11px] font-bold text-[#1E3A46] truncate"></span>
+        </div>
+        <span id="routines-week-context" class="text-[10px] font-semibold text-[#2C4952] shrink-0 tabular-nums"></span>
+      </div>
+
+      <!-- Library Tab -->
+      <div id="panel-library" class="flex-1 min-h-0 overflow-y-auto px-3 py-2.5 bg-[#F7FAFB] space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <div class="text-[11px] font-bold text-[#3D5D66]">Saved Routines (<span id="library-count">0</span>)</div>
+          <button id="btn-library-new" type="button" class="h-7 px-2.5 rounded-lg bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-[11px] font-bold transition">+ Build New Routine</button>
+        </div>
+        <div id="library-list" class="space-y-2"></div>
+      </div>
+
+      <!-- Builder Tab -->
+      <div id="panel-builder" class="hidden flex-1 min-h-0 flex flex-col bg-[#F7FAFB]">
+        <div class="px-3 py-2 bg-white border-b border-[#C9DCE0] space-y-2 shrink-0">
+          <div class="flex items-center justify-between gap-2">
+            <div id="builder-mode-banner" class="text-[11px] font-extrabold text-[#1E3A46] truncate">Building New Routine</div>
+            <button id="btn-builder-reset-new" type="button" class="h-7 px-2.5 rounded-lg bg-[#EEF6F7] hover:bg-[#DCEBEC] text-[#1E3A46] border border-[#8FBCC1] text-[11px] font-bold shrink-0">New Blank</button>
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label for="builder-name" class="block text-[10px] font-bold uppercase text-[#3D5D66] mb-0.5">Routine Name</label>
+              <input id="builder-name" type="text" placeholder="e.g., Hypertrophy 4-Day" class="gym-input w-full h-8 rounded-lg border border-[#8FBCC1] bg-white px-2.5 text-xs font-semibold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]" />
+            </div>
+            <div>
+              <label for="builder-template" class="block text-[10px] font-bold uppercase text-[#3D5D66] mb-0.5">Starting Template</label>
+              <select id="builder-template" class="w-full h-8 rounded-lg border border-[#8FBCC1] bg-white px-2 text-xs font-semibold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]">
+                <option value="blank">Blank Template</option>
+                <option value="copy">Copy Current Routine</option>
+                <option value="ppl_6">Push / Pull / Legs (6-Day)</option>
+                <option value="bro_5">Bro Split (5-Day)</option>
+                <option value="upper_lower_4">Upper / Lower (4-Day)</option>
+                <option value="arnold_6">Arnold Split (6-Day)</option>
+                <option value="bodybuilding_5">Five-Day Bodybuilding Split</option>
+                <option value="full_body_3">Full Body Split (3-Day)</option>
+                <option value="phul_4">PHUL (Power Hypertrophy Upper Lower)</option>
+                <option value="phat_5">PHAT (Power Hypertrophy Adaptive Training)</option>
+              </select>
+            </div>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <div class="flex items-center gap-1.5">
+              <label for="builder-day-count" class="text-[11px] font-semibold text-[#1E3A46]">Days (1–7):</label>
+              <input id="builder-day-count" type="number" min="1" max="7" value="1" class="gym-input w-14 h-7 rounded-lg border border-[#8FBCC1] bg-white px-1.5 text-center text-xs font-bold text-[#1E3A46]" />
+            </div>
+            <label class="inline-flex items-center gap-1.5 h-7 px-2 rounded-lg bg-[#EEF6F7] border border-[#8FBCC1] cursor-pointer select-none">
+              <input id="builder-auto-rest" type="checkbox" class="w-3.5 h-3.5 accent-[#3D5D66] rounded" />
+              <span class="text-[11px] font-bold text-[#1E3A46]">Auto Add Rest Day</span>
+            </label>
+          </div>
+        </div>
+        <div class="flex-1 min-h-0 overflow-y-auto px-3 py-2.5">
+          <div id="builder-days-list" class="space-y-1.5"></div>
+        </div>
+        <div class="px-3 py-2 bg-white border-t border-[#C9DCE0] flex flex-wrap items-center justify-between gap-2 shrink-0">
+          <button id="btn-builder-add-day" type="button" class="h-8 px-3 rounded-xl bg-[#EEF6F7] hover:bg-[#DCEBEC] text-[#1E3A46] border border-[#8FBCC1] text-xs font-bold">+ Add Day</button>
+          <div class="flex items-center gap-1.5">
+            <button id="btn-builder-save-copy" type="button" class="hidden h-8 px-3 rounded-xl bg-white hover:bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-xs font-bold">Save as New Routine</button>
+            <button id="btn-builder-save-primary" type="button" class="h-8 px-3.5 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold">Save as New Routine</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Schedule Tab -->
+      <div id="panel-schedule" class="hidden flex-1 min-h-0 overflow-y-auto px-3 py-2.5 bg-[#F7FAFB] space-y-3">
+        <div class="rounded-xl bg-white border border-[#8FBCC1] p-3 space-y-2.5">
+          <div class="text-xs font-extrabold text-[#1E3A46]">Schedule Routine Starting Week</div>
+          <div class="grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_120px] gap-2">
+            <div>
+              <label for="schedule-routine-select" class="block text-[10px] font-bold uppercase text-[#3D5D66] mb-0.5">Library Routine</label>
+              <select id="schedule-routine-select" class="w-full h-8 rounded-lg border border-[#8FBCC1] bg-white px-2 text-xs font-bold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]"></select>
+            </div>
+            <div>
+              <label for="schedule-start-week" class="block text-[10px] font-bold uppercase text-[#3D5D66] mb-0.5">Start Week</label>
+              <input id="schedule-start-week" type="number" min="1" step="1" value="1" class="gym-input w-full h-8 rounded-lg border border-[#8FBCC1] bg-white px-2 text-center text-xs font-bold text-[#1E3A46] tabular-nums focus:outline-none focus:ring-2 focus:ring-[#3D5D66]" />
+            </div>
+          </div>
+          <div id="schedule-conflict-box" class="hidden p-2.5 rounded-xl bg-[#D97A82]/15 border border-[#D97A82] space-y-2">
+            <p id="schedule-conflict-text" class="text-[11px] font-bold text-[#7F1D2D]"></p>
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btn-schedule-clean-week" type="button" class="h-7 px-2.5 rounded-md bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-[11px] font-bold">Skip to next clean week</button>
+              <label class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-[#7F1D2D] cursor-pointer select-none">
+                <input id="schedule-clear-onward" type="checkbox" class="w-3.5 h-3.5 accent-[#D97A82] rounded" />
+                <span>Clear logs &amp; schedules from this week onward</span>
+              </label>
+            </div>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="btn-schedule-apply" type="button" class="h-9 px-4 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold">Apply Schedule</button>
+          </div>
+        </div>
+
+        <div class="rounded-xl bg-white border border-[#C9DCE0] p-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-extrabold text-[#1E3A46]">Schedule Timeline</span>
+            <span class="text-[10px] font-semibold text-[#3D5D66]">Overrides apply from start week onward</span>
+          </div>
+          <div id="schedule-timeline-list" class="space-y-1.5"></div>
+        </div>
+      </div>
+
+      <div class="px-3.5 py-2 bg-white border-t border-[#C9DCE0] flex items-center justify-between gap-2 shrink-0">
+        <div class="min-w-0">
+          <div id="routines-footer-hint" class="text-[11px] text-[#3D5D66] truncate">Library is default on open</div>
+          <div class="text-[10px] text-[#5B7A83] truncate">Guidelines: 1–2 RIR compounds (2–3m rest) • 0–2 RIR isolations (60–120s) • Add wt at top of reps</div>
+        </div>
+        <button type="button" data-close-modal="routines-modal" class="h-8 px-3.5 rounded-xl bg-[#EEF6F7] hover:bg-[#DCEBEC] text-[#1E3A46] border border-[#8FBCC1] text-xs font-bold shrink-0">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Jump to Week Modal -->
+  <div id="week-modal" class="fixed inset-0 z-50 hidden bg-[#1E3A46]/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-xl overflow-hidden">
+      <div class="bg-[#3D5D66] text-white px-4 py-3 flex items-center justify-between border-b border-[#1E3A46]/30">
+        <div>
+          <h2 class="text-sm font-bold text-white">Jump to Week</h2>
+          <p class="text-[11px] text-[#DCEBEC]">Unlimited weeks • Automatically saved</p>
+        </div>
+        <button type="button" data-close-modal="week-modal" class="text-[#DCEBEC] hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+      <form id="week-jump-form" class="p-4 space-y-3">
+        <div>
+          <label for="week-jump-input" class="block text-xs font-bold text-[#1E3A46] mb-1">Week Number (1 or higher)</label>
+          <div class="flex gap-2">
+            <input id="week-jump-input" type="number" min="1" step="1" required class="gym-input flex-1 rounded-xl border border-[#8FBCC1] bg-white px-3 py-2 text-xs font-bold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]" />
+            <button type="submit" class="px-4 py-2 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold">Go</button>
+          </div>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold text-[#3D5D66] uppercase tracking-wide mb-1.5">Quick Jump</div>
+          <div id="week-quick-chips" class="flex flex-wrap gap-1.5 max-h-36 overflow-y-auto"></div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Exercise Modal -->
+  <div id="exercise-modal" class="fixed inset-0 z-[70] hidden bg-[#1E3A46]/60 backdrop-blur-[2px] flex items-start pt-6 sm:items-center sm:pt-3 justify-center p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-2xl overflow-hidden">
+      <div class="bg-[#3D5D66] text-white px-4 py-3 flex items-center justify-between border-b border-[#1E3A46]/30">
+        <div>
+          <h2 id="ex-modal-title" class="text-sm font-bold text-white">Add Exercise</h2>
+          <p id="ex-modal-subtitle" class="text-[11px] text-[#DCEBEC]">Prescribed sets adjusts S1–SN rows</p>
+        </div>
+        <button type="button" data-close-modal="exercise-modal" class="text-[#DCEBEC] hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+      <form id="exercise-form" class="p-4 space-y-3">
+        <div>
+          <label for="ex-name-input" class="block text-xs font-bold text-[#1E3A46] mb-1">Exercise Name</label>
+          <div id="ex-name-combo-wrap" class="relative flex items-center w-full rounded-xl border border-[#8FBCC1] bg-white focus-within:ring-2 focus-within:ring-[#3D5D66]">
+            <input id="ex-name-input" type="text" required autocomplete="off" placeholder="Type or pick exercise" class="combo-input gym-input flex-1 min-w-0 bg-transparent px-3 py-2 pr-8 text-xs font-semibold text-[#1E3A46] focus:outline-none" />
+            <button id="ex-name-picker-btn" type="button" tabindex="-1" aria-label="Browse saved exercises" class="absolute right-0 top-0 h-full w-8 flex items-center justify-center text-[#3D5D66] hover:text-[#1E3A46]">
+              <span class="material-symbols-outlined text-[18px]">expand_more</span>
+            </button>
+          </div>
+          <p id="ex-history-preview" class="mt-1 text-[11px] text-[#3D5D66] font-medium"></p>
+        </div>
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label for="ex-sets-input" class="block text-xs font-bold text-[#1E3A46] mb-1">Sets (1–6)</label>
+            <input id="ex-sets-input" type="number" min="1" max="6" value="3" required class="gym-input w-full rounded-xl border border-[#8FBCC1] bg-white px-3 py-2 text-xs font-semibold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]" />
+          </div>
+          <div>
+            <label for="ex-reps-input" class="block text-xs font-bold text-[#1E3A46] mb-1">Target Reps</label>
+            <input id="ex-reps-input" type="text" value="8–12" required class="gym-input w-full rounded-xl border border-[#8FBCC1] bg-white px-3 py-2 text-xs font-semibold text-[#1E3A46] focus:outline-none focus:ring-2 focus:ring-[#3D5D66]" />
+          </div>
+        </div>
+        <div class="pt-2 flex items-center justify-end gap-2">
+          <button type="button" data-close-modal="exercise-modal" class="px-3.5 py-2 rounded-xl bg-white hover:bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-xs font-bold">Cancel</button>
+          <button id="ex-modal-submit" type="submit" class="px-4 py-2 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold">Save Exercise</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Backup / Restore Modal -->
+  <div id="backup-modal" class="fixed inset-0 z-50 hidden bg-[#1E3A46]/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-xl overflow-hidden">
+      <div class="bg-[#3D5D66] text-white px-4 py-3 flex items-center justify-between border-b border-[#1E3A46]/30">
+        <div>
+          <h2 class="text-sm font-bold text-white">Backup &amp; Restore</h2>
+          <p class="text-[11px] text-[#DCEBEC]">All routines, weeks &amp; history stored locally</p>
+        </div>
+        <button type="button" data-close-modal="backup-modal" class="text-[#DCEBEC] hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div class="grid grid-cols-2 gap-2">
+          <button id="btn-export-json" type="button" class="py-2.5 px-3 rounded-xl bg-[#1E3A46] hover:bg-[#2C4952] text-white border border-[#1E3A46] text-xs font-bold transition">Export JSON</button>
+          <button id="btn-export-csv" type="button" class="py-2.5 px-3 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-bold transition">Export CSV</button>
+        </div>
+        <div class="pt-2 border-t border-[#C9DCE0]">
+          <label for="import-json-input" class="block text-xs font-bold text-[#1E3A46] mb-1.5">Import JSON Backup</label>
+          <input id="import-json-input" type="file" accept=".json,application/json" class="block w-full text-xs text-[#3D5D66] file:mr-2.5 file:py-2 file:px-3 file:rounded-lg file:border file:border-[#8FBCC1] file:text-xs file:font-bold file:bg-[#EEF6F7] file:text-[#1E3A46] hover:file:bg-[#DCEBEC]" />
+        </div>
+        <div class="pt-2 border-t border-[#C9DCE0] flex items-center justify-between">
+          <button id="btn-reset-all" type="button" class="text-xs font-bold text-[#9B2C3B] hover:underline">Wipe all local data</button>
+          <button type="button" data-close-modal="backup-modal" class="px-4 py-2 rounded-xl bg-[#EEF6F7] hover:bg-[#DCEBEC] text-[#1E3A46] border border-[#8FBCC1] text-xs font-bold">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Home Screen Modal -->
+  <div id="a2hs-modal" class="fixed inset-0 z-50 hidden bg-[#1E3A46]/55 backdrop-blur-[2px] flex items-end sm:items-center justify-center p-3">
+    <div class="w-full max-w-md rounded-2xl bg-[#F7FAFB] border border-[#8FBCC1] shadow-xl overflow-hidden">
+      <div class="bg-[#3D5D66] text-white px-4 py-3 flex items-center justify-between border-b border-[#1E3A46]/30">
+        <div>
+          <h2 class="text-sm font-bold text-white">Add to Home Screen</h2>
+          <p class="text-[11px] text-[#DCEBEC]">Offline-ready web app • Local storage</p>
+        </div>
+        <button type="button" data-close-modal="a2hs-modal" class="text-[#DCEBEC] hover:text-white text-lg font-bold px-2">&times;</button>
+      </div>
+      <div class="p-4 space-y-3 text-xs text-[#3D5D66]">
+        <ol class="space-y-2 list-decimal list-inside">
+          <li>Open this page in <span class="font-bold text-[#1E3A46]">Safari</span> (iOS) or <span class="font-bold text-[#1E3A46]">Chrome</span> (Android).</li>
+          <li>Tap <span class="font-bold text-[#1E3A46]">Share</span> or the menu icon.</li>
+          <li>Select <span class="font-bold text-[#1E3A46]">Add to Home Screen</span> and confirm.</li>
+        </ol>
+        <div class="flex justify-end">
+          <button type="button" data-close-modal="a2hs-modal" class="px-4 py-2 rounded-xl bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-xs font-extrabold">Got it</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const MAX_SETS = 6;
+      const MAX_DAYS = 7;
+      const STORAGE_KEY = "workout_tracker_v2";
+
+      const $ = (id) => document.getElementById(id);
+      const clampInt = (n, min, max, fallback) => {
+        const v = Number(n);
+        return Number.isFinite(v) ? Math.min(max, Math.max(min, Math.floor(v))) : fallback;
+      };
+      const clampSetCount = (n) => clampInt(n, 1, MAX_SETS, 3);
+      const clampDayCount = (n) => clampInt(n, 1, MAX_DAYS, 3);
+      const normalizeKey = (name) => String(name || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const escapeHtml = (s) => String(s ?? "").replace(/</g, "&lt;");
+
+      const EXERCISE_ALIASES = Object.freeze({
+        "assisted dips": "Assisted Tricep Dips",
+        "assisted tricep dips": "Assisted Tricep Dips",
+        "lying hamstring curl": "Lying Hamstring Curl",
+        "lying hamstring curls": "Lying Hamstring Curl",
+        "incline cable fly": "Cable Chest Fly (Low-Height)",
+        "low to high cable fly": "Cable Chest Fly (Low-Height)",
+        "cable chest fly low to high": "Cable Chest Fly (Low-Height)",
+        "cable chest fly low height": "Cable Chest Fly (Low-Height)",
+        "mid height cable chest fly": "Cable Chest Fly (Mid-Height)",
+        "cable chest fly mid height": "Cable Chest Fly (Mid-Height)",
+        "incline dumbbell press": "Incline Dumbbell Chest Press",
+        "neutral grip lat pulldown": "Neutral-Grip Lat Pulldown",
+        "neutral grip pulldown": "Neutral-Grip Lat Pulldown",
+        "natural grip pulldown": "Neutral-Grip Lat Pulldown",
+        "overhead cable triceps extension": "Overhead Cable Tricep Extension",
+        "overhead cable triceps extensions": "Overhead Cable Tricep Extension",
+        "overhead cable tricep extension": "Overhead Cable Tricep Extension",
+        "overhead cable tricep extensions": "Overhead Cable Tricep Extension",
+        "overhead rope tricep extension": "Overhead Cable Tricep Extension",
+        "overhead rope tricep extensions": "Overhead Cable Tricep Extension",
+        "pec deck fly": "Pec Deck Fly",
+        "pec deck machine": "Pec Deck Fly",
+        "single arm cable triceps extension": "Single-Arm Cable Tricep Extension",
+        "single arm cable triceps extensions": "Single-Arm Cable Tricep Extension",
+        "single arm cable tricep extension": "Single-Arm Cable Tricep Extension",
+        "single arm cable tricep extensions": "Single-Arm Cable Tricep Extension",
+        "single arm tricep cable extension": "Single-Arm Cable Tricep Extension",
+        "single arm tricep cable extensions": "Single-Arm Cable Tricep Extension",
+        "preacher curl machine": "Preacher Curl Machine",
+        "preacher curls": "Preacher Curl Machine",
+        "preacher curl": "Preacher Curl Machine",
+        "rope pushdowns": "Rope Tricep Pushdown",
+        "rope pushdown": "Rope Tricep Pushdown",
+        "rope triceps pushdown": "Rope Tricep Pushdown",
+        "rope triceps pushdowns": "Rope Tricep Pushdown",
+        "rope tricep pushdown": "Rope Tricep Pushdown",
+        "rope tricep pushdowns": "Rope Tricep Pushdown",
+        "seated shoulder press": "Seated Dumbbell Shoulder Press",
+        "seated dumbbell shoulder press": "Seated Dumbbell Shoulder Press",
+        "hip thrust": "Hip Thrust Machine",
+        "hip thrusts": "Hip Thrust Machine",
+        "hip thrust machine": "Hip Thrust Machine",
+        "hip thrust machines": "Hip Thrust Machine"
+      });
+
+      const canonicalizeExercise = (name) => {
+        const trimmed = String(name || "").trim();
+        if (!trimmed) return "";
+        return EXERCISE_ALIASES[normalizeKey(trimmed)] || trimmed;
+      };
+
+      const EXERCISE_CATALOG = Object.freeze([
+        "Assisted Chest Dips", "Assisted Tricep Dips", "Assisted Pull-Ups", "Barbell Bench Press",
+        "Barbell Squat", "Bulgarian Split Squat", "Cable Chest Fly", "Cable Chest Fly (Mid-Height)",
+        "Cable Chest Fly (Low-Height)", "Cable Crunches", "Cable Face Pulls", "Cable Hammer Curls",
+        "Cable Lateral Raises", "Cable Triceps Extensions", "Cable Y-Raises", "Chest-Supported Row",
+        "Chest-Supported T-Bar Row", "Close-Grip Bench Press", "Dumbbell Lateral Raises", "Dumbbell Shoulder Press",
+        "Dumbbell Shrugs", "EZ-Bar Curls", "EZ-Bar Preacher Curl", "Flat Chest Press",
+        "Flat Dumbbell Press", "Flat Horizontal Chest Press", "Flat Machine Chest Press", "Hack Squat",
+        "Hammer Curls", "Hanging Knee Raises", "Hip Abductor Machine", "Hip Thrust Machine",
+        "Horizontal Chest Press Machine", "Incline Barbell Bench Press", "Incline Dumbbell Curls", "Incline Dumbbell Chest Press",
+        "Lat Pulldown", "Leg Extensions", "Leg Press", "Lying Hamstring Curl",
+        "Neutral-Grip Lat Pulldown", "Overhead Cable Tricep Extension", "Pec Deck Fly", "Plate-Loaded Low Row",
+        "Preacher Curl Machine", "Reverse-Grip Cable Fly", "Romanian Deadlift", "Rope Tricep Pushdown",
+        "Seated Calf Raises", "Seated Dumbbell Shoulder Press", "Seated Hamstring Curl", "Seated Machine Shoulder Press",
+        "Single-Arm Cable Row", "Single-Arm Cable Tricep Extension", "Standing Calf Raises",
+        "Straight-Arm Cable Pulldown", "Weighted or Assisted Pull-Ups", "Wide-Grip Lat Pulldown"
+      ]);
+
+      const DEFAULT_DAYS = Object.freeze([
+        {
+          day: 1, short: "Day 1", title: "CHEST + BACK (Heavy)", subtitle: "Heavy compounds • Working sets", isRest: false, hidden: false,
+          exercises: [
+            { id: "d1e1", name: "Incline Smith Machine Bench Press", sets: 3, reps: "6–8" },
+            { id: "d1e2", name: "Assisted Pull-Ups", sets: 3, reps: "6–10" },
+            { id: "d1e3", name: "Flat Plate-Loaded Chest Press", sets: 2, reps: "8–10" },
+            { id: "d1e4", name: "Chest-Supported T-Bar Row", sets: 3, reps: "8–10" },
+            { id: "d1e5", name: "Cable Chest Fly (Mid-Height)", sets: 2, reps: "12–15" },
+            { id: "d1e6", name: "Single-Arm Cable Row", sets: 2, reps: "10–12" }
+          ]
+        },
+        {
+          day: 2, short: "Day 2", title: "LEGS A (Quad Emphasis)", subtitle: "Quad focus • Working sets", isRest: false, hidden: false,
+          exercises: [
+            { id: "d2e1", name: "Hack Squat", sets: 3, reps: "6–10" },
+            { id: "d2e2", name: "Leg Press (Feet Low & Narrow)", sets: 2, reps: "10–12" },
+            { id: "d2e3", name: "Seated Hamstring Curl", sets: 3, reps: "8–12" },
+            { id: "d2e4", name: "Leg Extensions", sets: 2, reps: "12–15" },
+            { id: "d2e5", name: "Hip Adduction Machine", sets: 2, reps: "12–15" },
+            { id: "d2e6", name: "Standing Calf Raises", sets: 4, reps: "10–15" },
+            { id: "d2e7", name: "Cable Crunches", sets: 3, reps: "12–15" }
+          ]
+        },
+        {
+          day: 3, short: "Day 3", title: "SHOULDERS + ARMS (Volume & Width)", subtitle: "Delts & arms • High volume", isRest: false, hidden: false,
+          exercises: [
+            { id: "d3e1", name: "Seated Machine Shoulder Press", sets: 2, reps: "8–10" },
+            { id: "d3e2", name: "Single-Arm Cable Lateral Raises", sets: 4, reps: "12–20" },
+            { id: "d3e3", name: "Pec Deck Fly", sets: 3, reps: "12–20" },
+            { id: "d3e4", name: "Preacher Curl Machine", sets: 3, reps: "8–12" },
+            { id: "d3e5", name: "Bayesian Cable Curls", sets: 2, reps: "10–15" },
+            { id: "d3e6", name: "Overhead Cable Tricep Extension", sets: 3, reps: "10–12" },
+            { id: "d3e7", name: "Single-Arm Cable Pushdowns", sets: 2, reps: "12–15" }
+          ]
+        },
+        {
+          day: 4, short: "Day 4", title: "CHEST + BACK (Hypertrophy)", subtitle: "Controlled hypertrophy • Working sets", isRest: false, hidden: false,
+          exercises: [
+            { id: "d4e1", name: "Incline Dumbbell Chest Press", sets: 3, reps: "8–12" },
+            { id: "d4e2", name: "Neutral-Grip Lat Pulldown", sets: 3, reps: "8–12" },
+            { id: "d4e3", name: "Machine Chest Press", sets: 2, reps: "10–12" },
+            { id: "d4e4", name: "Chest-Supported Machine Row", sets: 3, reps: "10–12" },
+            { id: "d4e5", name: "Pec Deck Fly", sets: 2, reps: "12–15" },
+            { id: "d4e6", name: "Straight-Arm Cable Pulldown", sets: 2, reps: "12–15" }
+          ]
+        },
+        {
+          day: 5, short: "Day 5", title: "LEGS B (Posterior Chain & Balance)", subtitle: "Hams, glutes & balance • Working sets", isRest: false, hidden: false,
+          exercises: [
+            { id: "d5e1", name: "Smith Machine Romanian Deadlift", sets: 2, reps: "8–10" },
+            { id: "d5e2", name: "Smith Machine Lunges", sets: 3, reps: "8–10" },
+            { id: "d5e3", name: "Lying Hamstring Curl", sets: 3, reps: "10–12" },
+            { id: "d5e4", name: "Hip Thrust Machine", sets: 2, reps: "10–12" },
+            { id: "d5e5", name: "Leg Extension", sets: 2, reps: "12–15" },
+            { id: "d5e6", name: "Seated Calf Raises", sets: 4, reps: "12–15" },
+            { id: "d5e7", name: "Hanging Knee Raises", sets: 3, reps: "12–15" }
+          ]
+        },
+        {
+          day: 6, short: "Day 6", title: "SHOULDERS + ARMS (Strength & Thickness)", subtitle: "Heavy arms & delts • Working sets", isRest: false, hidden: false,
+          exercises: [
+            { id: "d6e1", name: "Seated Dumbbell Shoulder Press", sets: 2, reps: "8–10" },
+            { id: "d6e2", name: "EZ-Bar Standing Curls", sets: 3, reps: "6–10" },
+            { id: "d6e3", name: "Close-Grip Smith Machine Bench Press", sets: 2, reps: "6–10" },
+            { id: "d6e4", name: "Cross-Body Rope Hammer Curl", sets: 2, reps: "8–12" },
+            { id: "d6e5", name: "EZ-Bar Skull Crushers", sets: 2, reps: "10–12" },
+            { id: "d6e6", name: "Machine Lateral Raises", sets: 3, reps: "12–20" },
+            { id: "d6e7", name: "Cable Face Pulls", sets: 2, reps: "15–20" }
+          ]
+        },
+        { day: 7, short: "Day 7", title: "REST DAY", subtitle: "Recovery • Mobility & hydration", isRest: true, hidden: false, exercises: [] }
+      ]);
+
+      const TEMPLATE_META = Object.freeze({
+        blank: { name: "Blank Template", days: 1, hasRest: false },
+        copy: { name: "Copy Current Routine", days: 3, hasRest: false },
+        ppl_6: { name: "Push / Pull / Legs (6-Day)", days: 6, hasRest: true },
+        bro_5: { name: "Bro Split (5-Day)", days: 5, hasRest: true },
+        upper_lower_4: { name: "Upper / Lower (4-Day)", days: 4, hasRest: true },
+        arnold_6: { name: "Arnold Split (6-Day)", days: 6, hasRest: true },
+        bodybuilding_5: { name: "Five-Day Bodybuilding Split", days: 5, hasRest: true },
+        full_body_3: { name: "Full Body Split (3-Day)", days: 3, hasRest: true },
+        phul_4: { name: "PHUL (Power Hypertrophy Upper Lower)", days: 4, hasRest: true },
+        phat_5: { name: "PHAT (Power Hypertrophy Adaptive Training)", days: 5, hasRest: true }
+      });
+
+      const createStorage = () => {
+        const mem = new Map();
+        let fallback = false;
+        return {
+          isMemory: () => fallback,
+          get(key) {
+            try { return window.localStorage.getItem(key); }
+            catch { fallback = true; return mem.has(key) ? mem.get(key) : null; }
+          },
+          set(key, val) {
+            try { window.localStorage.setItem(key, val); }
+            catch { fallback = true; mem.set(key, String(val)); }
+          },
+          remove(key) {
+            try { window.localStorage.removeItem(key); }
+            catch { fallback = true; }
+            mem.delete(key);
+          }
+        };
+      };
+
+      const storage = createStorage();
+      const uid = (prefix) => `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+
+      const hydrateDays = (days) => {
+        const src = Array.isArray(days) && days.length ? days : DEFAULT_DAYS;
+        return src.map((d, i) => ({
+          day: i + 1,
+          short: d?.short || `Day ${i + 1}`,
+          title: d?.title || `WORKOUT ${i + 1}`,
+          subtitle: d?.subtitle || "",
+          isRest: Boolean(d?.isRest),
+          hidden: Boolean(d?.hidden),
+          exercises: (d?.exercises || []).map((ex, eIdx) => ({
+            id: ex?.id || `d${i + 1}e${eIdx + 1}`,
+            name: canonicalizeExercise(ex?.name) || `Exercise ${eIdx + 1}`,
+            sets: clampSetCount(ex?.sets ?? 3),
+            reps: ex?.reps || "8–12"
+          }))
+        }));
+      };
+
+      const cloneRoutine = (r) => ({
+        id: r?.id || uid("routine"),
+        name: r?.name || "Routine",
+        startWeek: clampInt(r?.startWeek, 1, 1e6, 1),
+        days: hydrateDays(r?.days)
+      });
+
+      const normalizeCustomExercises = (raw) => {
+        const map = new Map();
+        (Array.isArray(raw) ? raw : []).forEach((item) => {
+          const canonical = canonicalizeExercise(item);
+          const key = normalizeKey(canonical);
+          if (!key || map.has(key)) return;
+          if (EXERCISE_CATALOG.some((c) => normalizeKey(c) === key)) return;
+          map.set(key, canonical);
+        });
+        return [...map.values()].sort((a, b) => a.localeCompare(b));
+      };
+
+      const normalizeOverrides = (raw, routines, fallbackId) => {
+        const ids = Object.keys(routines || {});
+        const defaultId = routines?.[fallbackId] ? fallbackId : ids[0];
+        const byWeek = new Map();
+        (Array.isArray(raw) ? raw : []).forEach((o, idx) => {
+          if (!o || !routines?.[o.routineId]) return;
+          const startWeek = clampInt(o.startWeek, 1, 1e6, 1);
+          byWeek.set(startWeek, {
+            id: o.id || `ov_${startWeek}_${idx}`,
+            routineId: o.routineId,
+            startWeek,
+            createdAt: Number(o.createdAt) || Date.now() + idx
+          });
+        });
+        if (!byWeek.size && defaultId) {
+          byWeek.set(1, { id: "ov_default_1", routineId: defaultId, startWeek: 1, createdAt: Date.now() });
+        }
+        const sorted = [...byWeek.values()].sort((a, b) => a.startWeek - b.startWeek);
+        const collapsed = [];
+        for (const item of sorted) {
+          if (!collapsed.length || collapsed[collapsed.length - 1].routineId !== item.routineId) {
+            collapsed.push(item);
+          }
+        }
+        return collapsed;
+      };
+
+      const mkEx = (id, name, sets, reps) => ({ id, name: canonicalizeExercise(name), sets, reps });
+      const mkDay = (day, title, subtitle, exercises, isRest = false) => ({
+        day, short: `Day ${day}`, title, subtitle, isRest, hidden: false, exercises
+      });
+      const mkRest = (day) => mkDay(day, "REST DAY", "Recovery • Mobility & hydration", [], true);
+
+      const TEMPLATE_BUILDERS = {
+        ppl_6: () => [
+          mkDay(1, "PUSH A (CHEST EMPHASIS)", "Push A • Working sets", [
+            mkEx("ppl6_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("ppl6_2", "Flat Horizontal Chest Press", 3, "8–10"),
+            mkEx("ppl6_3", "Cable Lateral Raises", 3, "12–15"),
+            mkEx("ppl6_4", "Cable Chest Fly (Low-Height)", 2, "12–15"),
+            mkEx("ppl6_5", "Overhead Cable Tricep Extension", 3, "10–12"),
+            mkEx("ppl6_6", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(2, "PULL A (BACK THICKNESS)", "Pull A • Working sets", [
+            mkEx("ppl6_7", "Chest-Supported T-Bar Row", 3, "6–10"),
+            mkEx("ppl6_8", "Neutral-Grip Lat Pulldown", 3, "8–10"),
+            mkEx("ppl6_9", "Single-Arm Cable Row", 2, "10–12"),
+            mkEx("ppl6_10", "Pec Deck Fly", 3, "12–15"),
+            mkEx("ppl6_11", "Preacher Curl Machine", 3, "8–12"),
+            mkEx("ppl6_12", "Hammer Curls", 2, "10–12")
+          ]),
+          mkDay(3, "LEGS A (QUAD EMPHASIS)", "Legs A • Working sets", [
+            mkEx("ppl6_13", "Hack Squat", 3, "6–10"),
+            mkEx("ppl6_14", "Leg Press", 3, "10–12"),
+            mkEx("ppl6_15", "Leg Extensions", 2, "12–15"),
+            mkEx("ppl6_16", "Seated Hamstring Curl", 3, "10–12"),
+            mkEx("ppl6_17", "Standing Calf Raises", 4, "10–15"),
+            mkEx("ppl6_18", "Cable Crunches", 3, "12–15")
+          ]),
+          mkDay(4, "PUSH B (SHOULDER EMPHASIS)", "Push B • Working sets", [
+            mkEx("ppl6_19", "Seated Machine Shoulder Press", 3, "6–10"),
+            mkEx("ppl6_20", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("ppl6_21", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("ppl6_22", "Cable Chest Fly (Mid-Height)", 2, "12–15"),
+            mkEx("ppl6_23", "Single-Arm Cable Tricep Extension", 2, "10–12"),
+            mkEx("ppl6_24", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(5, "PULL B (BACK WIDTH)", "Pull B • Working sets", [
+            mkEx("ppl6_25", "Assisted Pull-Ups", 3, "6–10"),
+            mkEx("ppl6_26", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("ppl6_27", "Plate-Loaded Low Row", 3, "8–12"),
+            mkEx("ppl6_28", "Straight-Arm Cable Pulldown", 2, "12–15"),
+            mkEx("ppl6_29", "Cable Face Pulls", 2, "12–15"),
+            mkEx("ppl6_30", "Incline Dumbbell Curls", 3, "10–12"),
+            mkEx("ppl6_31", "Cable Hammer Curls", 2, "12–15")
+          ]),
+          mkDay(6, "LEGS B (POSTERIOR CHAIN)", "Legs B • Working sets", [
+            mkEx("ppl6_32", "Romanian Deadlift", 3, "6–10"),
+            mkEx("ppl6_33", "Bulgarian Split Squat", 3, "8–10"),
+            mkEx("ppl6_34", "Lying Hamstring Curl", 3, "10–12"),
+            mkEx("ppl6_35", "Hip Thrust Machine", 2, "8–12"),
+            mkEx("ppl6_36", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("ppl6_37", "Seated Calf Raises", 4, "12–15"),
+            mkEx("ppl6_38", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkRest(7)
+        ],
+        bro_5: () => [
+          mkDay(1, "CHEST", "Chest • Working sets", [
+            mkEx("bro5_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("bro5_2", "Flat Dumbbell Press", 3, "8–10"),
+            mkEx("bro5_3", "Cable Chest Fly (Low-Height)", 3, "12–15"),
+            mkEx("bro5_4", "Horizontal Chest Press Machine", 2, "10–12"),
+            mkEx("bro5_5", "Assisted Chest Dips", 2, "8–12")
+          ]),
+          mkDay(2, "BACK", "Back • Working sets", [
+            mkEx("bro5_6", "Chest-Supported T-Bar Row", 3, "6–10"),
+            mkEx("bro5_7", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("bro5_8", "Single-Arm Cable Row", 3, "10–12"),
+            mkEx("bro5_9", "Neutral-Grip Lat Pulldown", 2, "10–12"),
+            mkEx("bro5_10", "Straight-Arm Cable Pulldown", 2, "12–15"),
+            mkEx("bro5_11", "Pec Deck Fly", 3, "12–15")
+          ]),
+          mkDay(3, "SHOULDERS", "Shoulders • Working sets", [
+            mkEx("bro5_12", "Seated Machine Shoulder Press", 3, "6–10"),
+            mkEx("bro5_13", "Dumbbell Lateral Raises", 3, "10–15"),
+            mkEx("bro5_14", "Single-Arm Cable Lateral Raises", 3, "12–15"),
+            mkEx("bro5_15", "Pec Deck Fly", 3, "12–15"),
+            mkEx("bro5_16", "Cable Y-Raises", 2, "12–15"),
+            mkEx("bro5_17", "Dumbbell Shrugs", 2, "10–12")
+          ]),
+          mkDay(4, "ARMS", "Arms • Working sets", [
+            mkEx("bro5_18", "EZ-Bar Curls", 3, "8–10"),
+            mkEx("bro5_19", "Incline Dumbbell Curls", 3, "10–12"),
+            mkEx("bro5_20", "Preacher Curl Machine", 2, "10–12"),
+            mkEx("bro5_21", "Close-Grip Bench Press", 3, "6–10"),
+            mkEx("bro5_22", "Overhead Cable Tricep Extension", 3, "10–12"),
+            mkEx("bro5_23", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(5, "LEGS", "Legs • Working sets", [
+            mkEx("bro5_24", "Hack Squat", 3, "6–10"),
+            mkEx("bro5_25", "Leg Press", 3, "10–12"),
+            mkEx("bro5_26", "Romanian Deadlift", 3, "8–10"),
+            mkEx("bro5_27", "Seated Hamstring Curl", 3, "10–12"),
+            mkEx("bro5_28", "Leg Extensions", 2, "12–15"),
+            mkEx("bro5_29", "Standing Calf Raises", 4, "10–15"),
+            mkEx("bro5_30", "Seated Calf Raises", 2, "12–15")
+          ]),
+          mkRest(6), mkRest(7)
+        ],
+        upper_lower_4: () => [
+          mkDay(1, "UPPER A (STRENGTH)", "Upper A • Working sets", [
+            mkEx("ul4_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("ul4_2", "Chest-Supported Row", 3, "6–8"),
+            mkEx("ul4_3", "Flat Chest Press", 2, "8–10"),
+            mkEx("ul4_4", "Neutral-Grip Lat Pulldown", 3, "8–10"),
+            mkEx("ul4_5", "Seated Machine Shoulder Press", 2, "8–10"),
+            mkEx("ul4_6", "EZ-Bar Curls", 2, "10–12"),
+            mkEx("ul4_7", "Rope Tricep Pushdown", 2, "10–12")
+          ]),
+          mkDay(2, "LOWER A (QUAD EMPHASIS)", "Lower A • Working sets", [
+            mkEx("ul4_8", "Hack Squat", 3, "6–10"),
+            mkEx("ul4_9", "Leg Press", 3, "10–12"),
+            mkEx("ul4_10", "Leg Extensions", 2, "12–15"),
+            mkEx("ul4_11", "Seated Hamstring Curl", 3, "10–12"),
+            mkEx("ul4_12", "Standing Calf Raises", 4, "10–15"),
+            mkEx("ul4_13", "Cable Crunches", 3, "12–15")
+          ]),
+          mkRest(3),
+          mkDay(4, "UPPER B (HYPERTROPHY)", "Upper B • Working sets", [
+            mkEx("ul4_14", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("ul4_15", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("ul4_16", "Single-Arm Cable Row", 3, "10–12"),
+            mkEx("ul4_17", "Cable Chest Fly", 2, "12–15"),
+            mkEx("ul4_18", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("ul4_19", "Pec Deck Fly", 2, "12–15"),
+            mkEx("ul4_20", "Incline Dumbbell Curls", 2, "10–12"),
+            mkEx("ul4_21", "Overhead Cable Tricep Extension", 2, "10–12")
+          ]),
+          mkDay(5, "LOWER B (HAMSTRING EMPHASIS)", "Lower B • Working sets", [
+            mkEx("ul4_22", "Romanian Deadlift", 3, "6–10"),
+            mkEx("ul4_23", "Bulgarian Split Squat", 3, "8–10"),
+            mkEx("ul4_24", "Lying Hamstring Curl", 3, "10–12"),
+            mkEx("ul4_25", "Hip Thrust Machine", 2, "8–12"),
+            mkEx("ul4_26", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("ul4_27", "Seated Calf Raises", 4, "12–15"),
+            mkEx("ul4_28", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkRest(6), mkRest(7)
+        ],
+        arnold_6: () => [
+          mkDay(1, "CHEST + BACK A (HEAVY)", "Chest + Back A • Working sets", [
+            mkEx("arn6_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("arn6_2", "Weighted or Assisted Pull-Ups", 3, "6–10"),
+            mkEx("arn6_3", "Flat Horizontal Chest Press", 3, "8–10"),
+            mkEx("arn6_4", "Chest-Supported T-Bar Row", 3, "8–10"),
+            mkEx("arn6_5", "Cable Chest Fly (Low-Height)", 2, "12–15"),
+            mkEx("arn6_6", "Single-Arm Cable Row", 2, "10–12")
+          ]),
+          mkDay(2, "SHOULDERS + ARMS A", "Shoulders + Arms A • Working sets", [
+            mkEx("arn6_7", "Seated Machine Shoulder Press", 3, "6–10"),
+            mkEx("arn6_8", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("arn6_9", "Pec Deck Fly", 3, "12–15"),
+            mkEx("arn6_10", "EZ-Bar Curls", 3, "8–10"),
+            mkEx("arn6_11", "Incline Dumbbell Curls", 2, "10–12"),
+            mkEx("arn6_12", "Overhead Cable Tricep Extension", 3, "10–12"),
+            mkEx("arn6_13", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(3, "LEGS A (QUAD EMPHASIS)", "Legs A • Working sets", [
+            mkEx("arn6_14", "Hack Squat", 3, "6–10"),
+            mkEx("arn6_15", "Leg Press", 3, "10–12"),
+            mkEx("arn6_16", "Leg Extensions", 2, "12–15"),
+            mkEx("arn6_17", "Seated Hamstring Curl", 3, "10–12"),
+            mkEx("arn6_18", "Standing Calf Raises", 4, "10–15"),
+            mkEx("arn6_19", "Cable Crunches", 3, "12–15")
+          ]),
+          mkDay(4, "CHEST + BACK B (HYPERTROPHY)", "Chest + Back B • Working sets", [
+            mkEx("arn6_20", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("arn6_21", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("arn6_22", "Cable Chest Fly (Mid-Height)", 3, "12–15"),
+            mkEx("arn6_23", "Plate-Loaded Low Row", 3, "10–12"),
+            mkEx("arn6_24", "Straight-Arm Cable Pulldown", 2, "12–15"),
+            mkEx("arn6_25", "Reverse-Grip Cable Fly", 2, "12–15")
+          ]),
+          mkDay(5, "SHOULDERS + ARMS B", "Shoulders + Arms B • Working sets", [
+            mkEx("arn6_26", "Seated Dumbbell Shoulder Press", 2, "8–10"),
+            mkEx("arn6_27", "Single-Arm Cable Lateral Raises", 3, "12–15"),
+            mkEx("arn6_28", "Cable Y-Raises", 2, "12–15"),
+            mkEx("arn6_29", "Preacher Curl Machine", 3, "10–12"),
+            mkEx("arn6_30", "Hammer Curls", 2, "10–12"),
+            mkEx("arn6_31", "Single-Arm Cable Tricep Extension", 3, "10–12"),
+            mkEx("arn6_32", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(6, "LEGS B (POSTERIOR CHAIN)", "Legs B • Working sets", [
+            mkEx("arn6_33", "Romanian Deadlift", 3, "6–10"),
+            mkEx("arn6_34", "Bulgarian Split Squat", 3, "8–10"),
+            mkEx("arn6_35", "Lying Hamstring Curl", 3, "10–12"),
+            mkEx("arn6_36", "Hip Thrust Machine", 2, "8–12"),
+            mkEx("arn6_37", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("arn6_38", "Seated Calf Raises", 4, "12–15"),
+            mkEx("arn6_39", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkRest(7)
+        ],
+        bodybuilding_5: () => [
+          mkDay(1, "CHEST", "Chest • Working sets", [
+            mkEx("bb5_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("bb5_2", "Flat Horizontal Chest Press", 3, "8–10"),
+            mkEx("bb5_3", "Cable Chest Fly (Low-Height)", 3, "12–15"),
+            mkEx("bb5_4", "Pec Deck Fly", 2, "12–15"),
+            mkEx("bb5_5", "Assisted Tricep Dips", 2, "8–12")
+          ]),
+          mkDay(2, "BACK", "Back • Working sets", [
+            mkEx("bb5_6", "Assisted Pull-Ups", 3, "6–10"),
+            mkEx("bb5_7", "Chest-Supported T-Bar Row", 3, "8–10"),
+            mkEx("bb5_8", "Wide-Grip Lat Pulldown", 3, "10–12"),
+            mkEx("bb5_9", "Plate-Loaded Low Row", 2, "10–12"),
+            mkEx("bb5_10", "Straight-Arm Cable Pulldown", 2, "12–15"),
+            mkEx("bb5_11", "Pec Deck Fly", 3, "12–15")
+          ]),
+          mkDay(3, "SHOULDERS", "Shoulders • Working sets", [
+            mkEx("bb5_12", "Seated Machine Shoulder Press", 3, "6–10"),
+            mkEx("bb5_13", "Dumbbell Lateral Raises", 3, "10–15"),
+            mkEx("bb5_14", "Single-Arm Cable Lateral Raises", 3, "12–15"),
+            mkEx("bb5_15", "Pec Deck Fly", 3, "12–15"),
+            mkEx("bb5_16", "Cable Y-Raises", 2, "12–15"),
+            mkEx("bb5_17", "Dumbbell Shrugs", 2, "10–12")
+          ]),
+          mkDay(4, "ARMS", "Arms • Working sets", [
+            mkEx("bb5_18", "EZ-Bar Curls", 3, "8–10"),
+            mkEx("bb5_19", "Incline Dumbbell Curls", 3, "10–12"),
+            mkEx("bb5_20", "Preacher Curl Machine", 2, "10–12"),
+            mkEx("bb5_21", "Hammer Curls", 2, "10–12"),
+            mkEx("bb5_22", "Close-Grip Bench Press", 3, "6–10"),
+            mkEx("bb5_23", "Overhead Cable Tricep Extension", 3, "10–12"),
+            mkEx("bb5_24", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkDay(5, "LEGS", "Legs • Working sets", [
+            mkEx("bb5_25", "Hack Squat", 3, "6–10"),
+            mkEx("bb5_26", "Leg Press", 3, "10–12"),
+            mkEx("bb5_27", "Romanian Deadlift", 3, "8–10"),
+            mkEx("bb5_28", "Seated Hamstring Curl", 3, "10–12"),
+            mkEx("bb5_29", "Leg Extensions", 2, "12–15"),
+            mkEx("bb5_30", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("bb5_31", "Standing Calf Raises", 3, "10–15"),
+            mkEx("bb5_32", "Seated Calf Raises", 2, "12–15"),
+            mkEx("bb5_33", "Cable Crunches", 3, "12–15")
+          ]),
+          mkRest(6), mkRest(7)
+        ],
+        full_body_3: () => [
+          mkDay(1, "FULL BODY A (STRENGTH)", "Full Body A • Working sets", [
+            mkEx("fb3_1", "Incline Barbell Bench Press", 3, "6–8"),
+            mkEx("fb3_2", "Hack Squat", 3, "6–10"),
+            mkEx("fb3_3", "Chest-Supported Row", 3, "8–10"),
+            mkEx("fb3_4", "Seated Machine Shoulder Press", 2, "8–10"),
+            mkEx("fb3_5", "Seated Hamstring Curl", 2, "10–12"),
+            mkEx("fb3_6", "EZ-Bar Curls", 2, "10–12"),
+            mkEx("fb3_7", "Rope Tricep Pushdown", 2, "10–12"),
+            mkEx("fb3_8", "Standing Calf Raises", 3, "12–15")
+          ]),
+          mkRest(2),
+          mkDay(3, "FULL BODY B (HYPERTROPHY)", "Full Body B • Working sets", [
+            mkEx("fb3_9", "Flat Dumbbell Press", 3, "8–12"),
+            mkEx("fb3_10", "Leg Press", 3, "10–12"),
+            mkEx("fb3_11", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("fb3_12", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("fb3_13", "Romanian Deadlift", 3, "8–10"),
+            mkEx("fb3_14", "Incline Dumbbell Curls", 2, "10–12"),
+            mkEx("fb3_15", "Overhead Cable Tricep Extension", 2, "10–12"),
+            mkEx("fb3_16", "Seated Calf Raises", 3, "12–15")
+          ]),
+          mkRest(4),
+          mkDay(5, "FULL BODY C (MIXED)", "Full Body C • Working sets", [
+            mkEx("fb3_17", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("fb3_18", "Bulgarian Split Squat", 3, "8–10"),
+            mkEx("fb3_19", "Single-Arm Cable Row", 3, "10–12"),
+            mkEx("fb3_20", "Cable Chest Fly", 2, "12–15"),
+            mkEx("fb3_21", "Leg Extensions", 2, "12–15"),
+            mkEx("fb3_22", "Lying Hamstring Curl", 2, "10–12"),
+            mkEx("fb3_23", "Cable Lateral Raises", 2, "12–15"),
+            mkEx("fb3_24", "Hammer Curls", 2, "10–12"),
+            mkEx("fb3_25", "Cable Triceps Extensions", 2, "12–15"),
+            mkEx("fb3_26", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkRest(6), mkRest(7)
+        ],
+        phul_4: () => [
+          mkDay(1, "UPPER POWER", "Upper Power • Working sets", [
+            mkEx("phul4_1", "Barbell Bench Press", 3, "4–6"),
+            mkEx("phul4_2", "Chest-Supported Row", 3, "4–6"),
+            mkEx("phul4_3", "Incline Dumbbell Chest Press", 3, "6–8"),
+            mkEx("phul4_4", "Lat Pulldown", 3, "6–8"),
+            mkEx("phul4_5", "Seated Dumbbell Shoulder Press", 2, "6–8"),
+            mkEx("phul4_6", "EZ-Bar Curls", 2, "8–10"),
+            mkEx("phul4_7", "Close-Grip Bench Press", 2, "6–8")
+          ]),
+          mkDay(2, "LOWER POWER", "Lower Power • Working sets", [
+            mkEx("phul4_8", "Barbell Squat", 3, "4–6"),
+            mkEx("phul4_9", "Romanian Deadlift", 3, "6–8"),
+            mkEx("phul4_10", "Leg Press", 2, "8–10"),
+            mkEx("phul4_11", "Seated Hamstring Curl", 2, "8–10"),
+            mkEx("phul4_12", "Standing Calf Raises", 4, "8–12"),
+            mkEx("phul4_13", "Cable Crunches", 3, "12–15")
+          ]),
+          mkRest(3),
+          mkDay(4, "UPPER HYPERTROPHY", "Upper Hypertrophy • Working sets", [
+            mkEx("phul4_14", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("phul4_15", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("phul4_16", "Flat Machine Chest Press", 2, "10–12"),
+            mkEx("phul4_17", "Single-Arm Cable Row", 3, "10–12"),
+            mkEx("phul4_18", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("phul4_19", "Pec Deck Fly", 2, "12–15"),
+            mkEx("phul4_20", "Incline Dumbbell Curls", 2, "10–12"),
+            mkEx("phul4_21", "Overhead Cable Tricep Extension", 3, "10–12")
+          ]),
+          mkDay(5, "LOWER HYPERTROPHY", "Lower Hypertrophy • Working sets", [
+            mkEx("phul4_22", "Hack Squat", 3, "8–12"),
+            mkEx("phul4_23", "Bulgarian Split Squat", 2, "10–12"),
+            mkEx("phul4_24", "Lying Hamstring Curl", 3, "10–12"),
+            mkEx("phul4_25", "Hip Thrust Machine", 2, "10–12"),
+            mkEx("phul4_26", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("phul4_27", "Seated Calf Raises", 4, "12–15"),
+            mkEx("phul4_28", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkRest(6), mkRest(7)
+        ],
+        phat_5: () => [
+          mkDay(1, "UPPER POWER", "Upper Power • Working sets", [
+            mkEx("phat5_1", "Barbell Bench Press", 3, "4–6"),
+            mkEx("phat5_2", "Chest-Supported Row", 3, "4–6"),
+            mkEx("phat5_3", "Incline Dumbbell Chest Press", 2, "6–8"),
+            mkEx("phat5_4", "Weighted or Assisted Pull-Ups", 3, "6–8"),
+            mkEx("phat5_5", "Seated Dumbbell Shoulder Press", 2, "6–8"),
+            mkEx("phat5_6", "EZ-Bar Curls", 2, "8–10"),
+            mkEx("phat5_7", "Close-Grip Bench Press", 2, "6–8")
+          ]),
+          mkDay(2, "LOWER POWER", "Lower Power • Working sets", [
+            mkEx("phat5_8", "Barbell Squat", 3, "4–6"),
+            mkEx("phat5_9", "Romanian Deadlift", 3, "6–8"),
+            mkEx("phat5_10", "Leg Press", 2, "8–10"),
+            mkEx("phat5_11", "Seated Hamstring Curl", 2, "8–10"),
+            mkEx("phat5_12", "Standing Calf Raises", 4, "8–12"),
+            mkEx("phat5_13", "Cable Crunches", 3, "12–15")
+          ]),
+          mkRest(3),
+          mkDay(4, "BACK + SHOULDERS HYPERTROPHY", "Back + Shoulders • Working sets", [
+            mkEx("phat5_14", "Wide-Grip Lat Pulldown", 3, "8–12"),
+            mkEx("phat5_15", "Plate-Loaded Low Row", 3, "10–12"),
+            mkEx("phat5_16", "Single-Arm Cable Row", 2, "10–12"),
+            mkEx("phat5_17", "Straight-Arm Cable Pulldown", 2, "12–15"),
+            mkEx("phat5_18", "Seated Dumbbell Shoulder Press", 3, "8–12"),
+            mkEx("phat5_19", "Dumbbell Lateral Raises", 3, "12–15"),
+            mkEx("phat5_20", "Pec Deck Fly", 3, "12–15"),
+            mkEx("phat5_21", "Cable Y-Raises", 2, "12–15")
+          ]),
+          mkDay(5, "LOWER HYPERTROPHY", "Lower Hypertrophy • Working sets", [
+            mkEx("phat5_22", "Hack Squat", 3, "8–12"),
+            mkEx("phat5_23", "Bulgarian Split Squat", 2, "10–12"),
+            mkEx("phat5_24", "Leg Extensions", 2, "12–15"),
+            mkEx("phat5_25", "Lying Hamstring Curl", 3, "10–12"),
+            mkEx("phat5_26", "Hip Thrust Machine", 2, "10–12"),
+            mkEx("phat5_27", "Hip Abductor Machine", 2, "12–15"),
+            mkEx("phat5_28", "Seated Calf Raises", 4, "12–15"),
+            mkEx("phat5_29", "Hanging Knee Raises", 3, "12–15")
+          ]),
+          mkDay(6, "CHEST + ARMS HYPERTROPHY", "Chest + Arms • Working sets", [
+            mkEx("phat5_30", "Incline Dumbbell Chest Press", 3, "8–12"),
+            mkEx("phat5_31", "Flat Machine Chest Press", 3, "10–12"),
+            mkEx("phat5_32", "Cable Chest Fly", 2, "12–15"),
+            mkEx("phat5_33", "Preacher Curl Machine", 3, "10–12"),
+            mkEx("phat5_34", "Incline Dumbbell Curls", 2, "10–12"),
+            mkEx("phat5_35", "Overhead Cable Tricep Extension", 3, "10–12"),
+            mkEx("phat5_36", "Rope Tricep Pushdown", 2, "12–15")
+          ]),
+          mkRest(7)
+        ]
+      };
+
+      const buildTemplateDays = (templateId, dayCount, autoRest, currentRoutine) => {
+        const count = clampDayCount(dayCount);
+        let days;
+        if (templateId === "copy" && currentRoutine) {
+          days = hydrateDays(currentRoutine.days).slice(0, count);
+          while (days.length < count) days.push(mkDay(days.length + 1, `WORKOUT ${days.length + 1}`, "", []));
+          if (autoRest) days.push(mkRest(days.length + 1));
+        } else if (templateId === "blank" || !TEMPLATE_BUILDERS[templateId]) {
+          days = Array.from({ length: count }, (_, i) => mkDay(i + 1, `WORKOUT ${i + 1}`, "", []));
+          if (autoRest) days.push(mkRest(days.length + 1));
+        } else {
+          days = TEMPLATE_BUILDERS[templateId]();
+          if (!autoRest) days = days.filter((d) => !d.isRest);
+          const targetTotal = clampDayCount(autoRest ? MAX_DAYS : count);
+          while (days.length < targetTotal) days.push(mkDay(days.length + 1, `WORKOUT ${days.length + 1}`, "", []));
+          days = days.slice(0, targetTotal);
+        }
+        return days.map((d, i) => ({ ...d, day: i + 1, short: `Day ${i + 1}` }));
+      };
+
+      const recordHistory = (target, name, week, day, dateStr, setsArr, ts = Date.now()) => {
+        const canonical = canonicalizeExercise(name);
+        const key = normalizeKey(canonical);
+        if (!key) return;
+        const hasData = setsArr.some((s) => String(s?.wt ?? "").trim() !== "" || String(s?.reps ?? "").trim() !== "");
+        target.history[key] ||= [];
+        const list = target.history[key];
+        const idx = list.findIndex((e) => Number(e.week) === Number(week) && Number(e.day) === Number(day));
+        if (!hasData) {
+          if (idx !== -1) list.splice(idx, 1);
+          return;
+        }
+        const snap = {
+          week: Number(week),
+          day: Number(day),
+          date: dateStr || "",
+          sets: setsArr.map((s) => ({ wt: String(s?.wt ?? ""), reps: String(s?.reps ?? "") })),
+          updatedAt: ts
+        };
+        if (idx !== -1) list[idx] = snap;
+        else list.push(snap);
+        list.sort((a, b) => (a.week - b.week) || (a.updatedAt - b.updatedAt));
+      };
+
+      const normalizeHistory = (raw) => {
+        const out = {};
+        Object.entries(raw || {}).forEach(([rawKey, entries]) => {
+          (Array.isArray(entries) ? entries : []).forEach((entry) => {
+            if (!entry) return;
+            const key = normalizeKey(canonicalizeExercise(entry.name || rawKey));
+            if (!key) return;
+            out[key] ||= [];
+            const snap = {
+              week: clampInt(entry.week, 1, 1e6, 1),
+              day: clampInt(entry.day, 1, MAX_DAYS, 1),
+              date: entry.date || "",
+              sets: (entry.sets || []).map((s) => ({ wt: String(s?.wt ?? ""), reps: String(s?.reps ?? "") })),
+              updatedAt: Number(entry.updatedAt) || Date.now()
+            };
+            const idx = out[key].findIndex((e) => e.week === snap.week && e.day === snap.day);
+            if (idx === -1) out[key].push(snap);
+            else if (snap.updatedAt >= out[key][idx].updatedAt) out[key][idx] = snap;
+          });
+        });
+        Object.values(out).forEach((list) => list.sort((a, b) => (a.week - b.week) || (a.updatedAt - b.updatedAt)));
+        return out;
+      };
+
+      const normalizeSchedules = (raw) => {
+        const out = {};
+        Object.entries(raw || {}).forEach(([wKey, daysMap]) => {
+          out[wKey] = {};
+          Object.entries(daysMap || {}).forEach(([dKey, list]) => {
+            if (!Array.isArray(list)) { out[wKey][dKey] = list; return; }
+            out[wKey][dKey] = list.map((ex, i) => ({
+              ...ex,
+              id: ex?.id || `w${wKey}d${dKey}e${i + 1}`,
+              name: canonicalizeExercise(ex?.name) || `Exercise ${i + 1}`,
+              sets: clampSetCount(ex?.sets ?? 3),
+              reps: ex?.reps || "8–12"
+            }));
+          });
+        });
+        return out;
+      };
+
+      const createDefaultState = () => {
+        const id = "routine_default";
+        return {
+          week: 1,
+          day: 1,
+          prevMode: "exercise",
+          activeRoutineId: id,
+          routines: { [id]: { id, name: "Chest/Back + Legs + Shoulders/Arms", startWeek: 1, days: hydrateDays(DEFAULT_DAYS) } },
+          routineOverrides: [{ id: "ov_default_1", routineId: id, startWeek: 1, createdAt: Date.now() }],
+          schedules: {},
+          logs: {},
+          history: {},
+          dates: {},
+          notes: {},
+          customExercises: []
+        };
+      };
+
+      const loadState = () => {
+        try {
+          const raw = storage.get(STORAGE_KEY);
+          if (!raw) return createDefaultState();
+          const parsed = JSON.parse(raw);
+          const fallback = createDefaultState();
+          const rawRoutines = parsed.routines && Object.keys(parsed.routines).length ? parsed.routines : fallback.routines;
+          const routines = Object.fromEntries(
+            Object.entries(rawRoutines).map(([id, r]) => [id, {
+              id: r?.id || id,
+              name: r?.name || "Routine",
+              startWeek: clampInt(r?.startWeek, 1, 1e6, 1),
+              days: hydrateDays(r?.days)
+            }])
+          );
+          const activeRoutineId = routines[parsed.activeRoutineId] ? parsed.activeRoutineId : Object.keys(routines)[0];
+          return {
+            week: clampInt(parsed.week, 1, 1e6, 1),
+            day: clampInt(parsed.day, 1, MAX_DAYS, 1),
+            prevMode: parsed.prevMode === "week" ? "week" : "exercise",
+            activeRoutineId,
+            routines,
+            routineOverrides: normalizeOverrides(parsed.routineOverrides, routines, activeRoutineId),
+            schedules: normalizeSchedules(parsed.schedules),
+            logs: parsed.logs && typeof parsed.logs === "object" ? parsed.logs : {},
+            history: normalizeHistory(parsed.history),
+            dates: parsed.dates && typeof parsed.dates === "object" ? parsed.dates : {},
+            notes: parsed.notes && typeof parsed.notes === "object" ? parsed.notes : {},
+            customExercises: normalizeCustomExercises(parsed.customExercises)
+          };
+        } catch {
+          return createDefaultState();
+        }
+      };
+
+      let state = loadState();
+      let builderDraft = null;
+
+      const saveState = () => {
+        storage.set(STORAGE_KEY, JSON.stringify(state));
+        const timeStr = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        $("save-status").textContent = storage.isMemory() ? `Saved in memory • ${timeStr}` : `Local offline log • Auto-saved ${timeStr}`;
+      };
+
+      const registerCustomExercise = (name) => {
+        const canonical = canonicalizeExercise(name);
+        const key = normalizeKey(canonical);
+        if (!key) return;
+        if (EXERCISE_CATALOG.some((c) => normalizeKey(c) === key)) return;
+        if (!Array.isArray(state.customExercises)) state.customExercises = [];
+        if (state.customExercises.some((c) => normalizeKey(c) === key)) return;
+        state.customExercises.push(canonical);
+        state.customExercises.sort((a, b) => a.localeCompare(b));
+        saveState();
+      };
+
+      const getRoutineForWeek = (weekNum) => {
+        const w = clampInt(weekNum, 1, 1e6, 1);
+        const list = Object.values(state.routines);
+        let chosenId = state.activeRoutineId || list[0]?.id;
+        for (const ov of normalizeOverrides(state.routineOverrides, state.routines, state.activeRoutineId)) {
+          if (ov.startWeek <= w && state.routines[ov.routineId]) chosenId = ov.routineId;
+        }
+        return state.routines[chosenId] || list[0];
+      };
+
+      const getDayExercises = (week, dayNum) => {
+        const routine = getRoutineForWeek(week);
+        const dayObj = routine?.days.find((d) => Number(d.day) === Number(dayNum));
+        const custom = state.schedules?.[week]?.[dayNum];
+        if (Array.isArray(custom)) {
+          return custom.map((ex, i) => ({
+            id: ex?.id || `w${week}d${dayNum}e${i + 1}`,
+            name: canonicalizeExercise(ex?.name) || canonicalizeExercise(dayObj?.exercises?.[i]?.name) || `Exercise ${i + 1}`,
+            sets: clampSetCount(ex?.sets ?? 3),
+            reps: ex?.reps || "8–12"
+          }));
+        }
+        return (dayObj?.exercises || []).map((ex) => ({ ...ex, name: canonicalizeExercise(ex.name), sets: clampSetCount(ex.sets) }));
+      };
+
+      const hasCustomSchedule = (week, dayNum) => Array.isArray(state.schedules?.[week]?.[dayNum]);
+
+      const ensureCustomSchedule = (week, dayNum) => {
+        state.schedules[week] ||= {};
+        if (!Array.isArray(state.schedules[week][dayNum])) {
+          state.schedules[week][dayNum] = getDayExercises(week, dayNum);
+        }
+        return state.schedules[week][dayNum];
+      };
+
+      const getExtraSets = (week, exId, targetSets) => {
+        const floor = clampSetCount(targetSets);
+        const raw = clampInt(state.logs?.[week]?.[exId]?.__extraSets, 0, MAX_SETS, 0);
+        return Math.min(MAX_SETS - floor, raw);
+      };
+
+      const getEffectiveSetCount = (week, ex) => {
+        const floor = clampSetCount(ex?.sets ?? 3);
+        return Math.min(MAX_SETS, floor + getExtraSets(week, ex.id, floor));
+      };
+
+      const getSetEntry = (week, exId, setIdx) => state.logs?.[week]?.[exId]?.[setIdx] || { wt: "", reps: "" };
+
+      const syncHistory = (week, dayNum, ex) => {
+        const dateStr = state.dates?.[week]?.[dayNum] || "";
+        const total = getEffectiveSetCount(week, ex);
+        const setsArr = Array.from({ length: total }, (_, i) => getSetEntry(week, ex.id, i));
+        recordHistory(state, ex.name, week, dayNum, dateStr, setsArr);
+      };
+
+      const setSetEntry = (week, dayNum, ex, setIdx, field, value) => {
+        state.logs[week] ||= {};
+        state.logs[week][ex.id] ||= {};
+        state.logs[week][ex.id][setIdx] ||= { wt: "", reps: "" };
+        state.logs[week][ex.id][setIdx][field] = value;
+        syncHistory(week, dayNum, ex);
+        saveState();
+      };
+
+      const findPrevSnapshot = (week, dayNum, name) => {
+        const entries = state.history?.[normalizeKey(canonicalizeExercise(name))] || [];
+        if (state.prevMode === "week") {
+          const prevW = week - 1;
+          if (prevW < 1) return null;
+          return entries.find((e) => e.week === prevW && e.day === dayNum) || entries.find((e) => e.week === prevW) || null;
+        }
+        const prior = entries.filter((e) => e.week < week).sort((a, b) => (b.week - a.week) || (b.updatedAt - a.updatedAt));
+        if (prior.length) return prior[0];
+        const earlier = entries.filter((e) => e.week === week && e.day < dayNum).sort((a, b) => b.day - a.day);
+        return earlier[0] || null;
+      };
+
+      const formatPrev = (week, dayNum, ex, setIdx) => {
+        const snap = findPrevSnapshot(week, dayNum, ex.name);
+        const prev = snap?.sets?.[setIdx];
+        const wt = String(prev?.wt ?? "").trim();
+        const reps = String(prev?.reps ?? "").trim();
+        if (!wt && !reps) return { text: "—", source: "" };
+        return { text: wt && reps ? `${wt}×${reps}` : (wt || reps), source: snap.week !== week ? `W${snap.week}` : `D${snap.day}` };
+      };
+
+      const getWeekSummary = (weekNum) => {
+        const w = clampInt(weekNum, 1, 1e6, 1);
+        let setCount = 0;
+        let exCount = 0;
+        const weekLogs = state.logs?.[w];
+        if (weekLogs) {
+          Object.values(weekLogs).forEach((setsMap) => {
+            let has = false;
+            Object.entries(setsMap || {}).forEach(([k, e]) => {
+              if (k === "__extraSets") return;
+              if (String(e?.wt ?? "").trim() !== "" || String(e?.reps ?? "").trim() !== "") {
+                setCount++;
+                has = true;
+              }
+            });
+            if (has) exCount++;
+          });
+        }
+        const customDays = Object.values(state.schedules?.[w] || {}).filter(Array.isArray).length;
+        const datesCount = Object.values(state.dates?.[w] || {}).filter((d) => String(d ?? "").trim() !== "").length;
+        const totalItems = setCount + customDays + datesCount;
+        const parts = [];
+        if (setCount) parts.push(`${setCount} set${setCount === 1 ? "" : "s"} (${exCount} ex)`);
+        if (customDays) parts.push(`${customDays} custom day${customDays === 1 ? "" : "s"}`);
+        if (datesCount) parts.push(`${datesCount} date${datesCount === 1 ? "" : "s"}`);
+        return { totalItems, label: totalItems ? parts.join(" • ") : "No logged data on this week" };
+      };
+
+      const getFirstCleanWeekAfter = (startWeek) => {
+        const base = clampInt(startWeek, 1, 1e6, 1);
+        for (let w = base + 1; w <= base + 520; w++) {
+          if (getWeekSummary(w).totalItems === 0) return w;
+        }
+        return base + 521;
+      };
+
+      const clearFromWeekOnward = (fromWeek) => {
+        const start = clampInt(fromWeek, 1, 1e6, 1);
+        [state.logs, state.schedules, state.dates, state.notes].forEach((bucket) => {
+          Object.keys(bucket || {}).forEach((k) => { if (Number(k) >= start) delete bucket[k]; });
+        });
+        Object.keys(state.history || {}).forEach((k) => {
+          state.history[k] = (state.history[k] || []).filter((e) => Number(e.week) < start);
+          if (!state.history[k].length) delete state.history[k];
+        });
+      };
+
+      const applyOverride = (routineId, startWeek) => {
+        const w = clampInt(startWeek, 1, 1e6, 1);
+        const kept = normalizeOverrides(state.routineOverrides, state.routines, state.activeRoutineId).filter((o) => o.startWeek < w);
+        kept.push({ id: uid("ov"), routineId, startWeek: w, createdAt: Date.now() });
+        state.routineOverrides = normalizeOverrides(kept, state.routines, routineId);
+        state.routines[routineId].startWeek = w;
+        state.activeRoutineId = routineId;
+      };
+
+      const getAllExerciseNames = () => {
+        const map = new Map();
+        const add = (name) => {
+          const c = canonicalizeExercise(name);
+          const k = normalizeKey(c);
+          if (k && !map.has(k)) map.set(k, c);
+        };
+        EXERCISE_CATALOG.forEach(add);
+        (state.customExercises || []).forEach(add);
+        Object.values(state.routines).forEach((r) => r.days.forEach((d) => d.exercises.forEach((e) => add(e.name))));
+        Object.values(state.schedules).forEach((wm) => Object.values(wm || {}).forEach((list) => Array.isArray(list) && list.forEach((e) => add(e.name))));
+        if (builderDraft?.days) {
+          builderDraft.days.forEach((d) => (d.exercises || []).forEach((e) => add(e.name)));
+        }
+        return [...map.values()].sort((a, b) => a.localeCompare(b));
+      };
+
+      let confirmCallback = null;
+      const showConfirm = (title, message, onConfirm, okLabel = "Confirm") => {
+        $("confirm-title").textContent = title;
+        $("confirm-message").textContent = message;
+        $("confirm-ok-btn").textContent = okLabel;
+        confirmCallback = onConfirm;
+        $("confirm-modal").classList.remove("hidden");
+      };
+      const closeConfirm = () => {
+        confirmCallback = null;
+        $("confirm-modal").classList.add("hidden");
+      };
+
+      let activeCombo = null;
+      let comboSettleTimers = [];
+      const clearComboSettleTimers = () => {
+        comboSettleTimers.forEach((t) => clearTimeout(t));
+        comboSettleTimers = [];
+      };
+      const closeCombo = () => {
+        clearComboSettleTimers();
+        if (activeCombo?.blurTimer) clearTimeout(activeCombo.blurTimer);
+        document.querySelectorAll(".routine-combo-popover").forEach((el) => el.remove());
+        activeCombo = null;
+      };
+
+      const positionCombo = (popover, anchorEl) => {
+        if (!popover || !anchorEl) return;
+        const rect = anchorEl.getBoundingClientRect();
+        const vv = window.visualViewport;
+        const vpTop = vv ? vv.offsetTop : 0;
+        const vpLeft = vv ? vv.offsetLeft : 0;
+        const vpW = vv ? vv.width : window.innerWidth;
+        const vpH = vv ? vv.height : window.innerHeight;
+        const vpBottom = vpTop + vpH - 12;
+        const safeTop = Math.max(56, vpTop + 12);
+
+        const isBuilder = Boolean(anchorEl.closest("#panel-builder"));
+        const keyboardOpen = Boolean(vv && vv.height < window.innerHeight * 0.78);
+        const modalCard = isBuilder ? anchorEl.closest("#routines-modal > div") : null;
+        const modalRect = modalCard ? modalCard.getBoundingClientRect() : null;
+
+        const gap = 4;
+        const minW = Math.min(220, Math.max(120, vpW - 16));
+        const maxW = Math.max(minW, vpW - 16);
+        let width = Math.max(minW, Math.min(maxW, Math.max(rect.width, 230)));
+        let left = Math.max(8, Math.min(rect.left - vpLeft, vpW - width - 8)) + vpLeft;
+
+        const spaceBelow = vpBottom - rect.bottom - gap;
+        const spaceAbove = rect.top - safeTop - gap;
+
+        let top;
+        let height;
+
+        if (isBuilder && keyboardOpen) {
+          width = modalRect
+            ? Math.max(200, Math.min(maxW, modalRect.width - 24))
+            : Math.max(200, Math.min(maxW, vpW - 24));
+          left = modalRect
+            ? Math.max(8, Math.min(modalRect.left + 12, vpLeft + vpW - width - 8))
+            : Math.max(8, vpLeft + (vpW - width) / 2);
+
+          const availableAboveInput = rect.top - safeTop - 8;
+          const availableBelowInput = spaceBelow;
+
+          if (availableBelowInput >= 165 && availableBelowInput >= availableAboveInput) {
+            height = Math.max(120, Math.min(220, availableBelowInput));
+            top = Math.min(rect.bottom + gap, Math.max(safeTop, vpBottom - height));
+          } else {
+            height = Math.max(116, Math.min(220, Math.max(116, availableAboveInput)));
+            top = safeTop;
+            if (top + height > vpBottom) {
+              height = Math.max(110, vpBottom - top);
+            }
+          }
+        } else if (spaceBelow < 130 && spaceAbove > spaceBelow) {
+          height = Math.max(110, Math.min(240, spaceAbove));
+          top = Math.max(safeTop, rect.top - gap - height);
+          if (top + height > vpBottom) {
+            height = Math.max(110, vpBottom - top);
+          }
+        } else {
+          height = Math.max(110, Math.min(240, Math.max(0, spaceBelow)));
+          top = Math.min(rect.bottom + gap, Math.max(safeTop, vpBottom - height));
+          if (top + height > vpBottom) {
+            height = Math.max(110, vpBottom - top);
+          }
+        }
+
+        popover.style.position = "fixed";
+        popover.style.left = `${Math.round(left)}px`;
+        popover.style.width = `${Math.round(width)}px`;
+        popover.style.top = `${Math.round(top)}px`;
+        popover.style.height = `${Math.round(height)}px`;
+        popover.style.maxHeight = `${Math.round(height)}px`;
+        popover.style.bottom = "auto";
+        popover.scrollTop = 0;
+      };
+
+      const scheduleSettleReposition = () => {
+        clearComboSettleTimers();
+        [80, 180, 340, 520].forEach((ms) => {
+          comboSettleTimers.push(setTimeout(() => {
+            if (activeCombo?.popover && activeCombo?.anchorEl) {
+              positionCombo(activeCombo.popover, activeCombo.anchorEl);
+              activeCombo.popover.scrollTop = 0;
+            }
+          }, ms));
+        });
+      };
+
+      const renderComboList = (popover, query, onSelect) => {
+        const tokens = normalizeKey(query).split(/\s+/).filter(Boolean);
+        const all = getAllExerciseNames();
+        const matches = tokens.length ? all.filter((n) => tokens.every((t) => normalizeKey(n).includes(t))) : all;
+
+        popover.innerHTML = "";
+        const hdr = document.createElement("div");
+        hdr.className = "px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-white bg-[#3D5D66] border-b border-[#8FBCC1]/40 flex items-center justify-between sticky top-0 z-10";
+        hdr.innerHTML = `<span>${tokens.length ? "Matching Saved" : "Saved Exercises"}</span><span>${matches.length}</span>`;
+        popover.appendChild(hdr);
+
+        if (!matches.length) {
+          const empty = document.createElement("div");
+          empty.className = "px-2.5 py-2 text-[11px] text-[#3D5D66]";
+          empty.textContent = "No matches found - keep typing to save new exercise";
+          popover.appendChild(empty);
+          return;
+        }
+
+        matches.forEach((candidate, idx) => {
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = idx === 0
+            ? "w-full text-left px-2.5 py-2 text-xs font-bold bg-[#8FBCC1] text-[#1E3A46] truncate block"
+            : "w-full text-left px-2.5 py-2 text-xs font-medium text-[#1E3A46] hover:bg-[#EEF6F7] truncate block";
+          btn.textContent = candidate;
+          btn.addEventListener("pointerdown", (e) => e.preventDefault());
+          btn.addEventListener("mousedown", (e) => e.preventDefault());
+          btn.addEventListener("click", () => { onSelect(candidate); closeCombo(); });
+          popover.appendChild(btn);
+        });
+      };
+
+      const openCombo = ({ inputEl, anchorEl, onSelect, showAll = false }) => {
+        let popover = activeCombo?.inputEl === inputEl ? activeCombo.popover : null;
+        if (!popover) {
+          closeCombo();
+          popover = document.createElement("div");
+          popover.className = "routine-combo-popover overflow-y-auto rounded-xl bg-white border border-[#8FBCC1] shadow-2xl py-0.5";
+          popover.addEventListener("pointerdown", (e) => {
+            if (e.target.closest("button")) e.preventDefault();
+          });
+          popover.addEventListener("mousedown", (e) => {
+            if (e.target.closest("button")) e.preventDefault();
+          });
+          document.body.appendChild(popover);
+          activeCombo = { inputEl, anchorEl, popover, blurTimer: null };
+        } else if (popover.parentElement !== document.body) {
+          document.body.appendChild(popover);
+        }
+        popover.style.opacity = "1";
+        popover.style.visibility = "visible";
+        renderComboList(popover, showAll ? "" : inputEl.value, onSelect);
+        positionCombo(popover, anchorEl);
+        popover.scrollTop = 0;
+        requestAnimationFrame(() => {
+          if (activeCombo?.popover === popover) popover.scrollTop = 0;
+        });
+      };
+
+      const attachCombo = ({ inputEl, pickerBtn, anchorEl, onSelect, onChange }) => {
+        let prev = "";
+        let cleared = false;
+        let edited = false;
+        const isBuilder = () => Boolean(anchorEl.closest("#panel-builder"));
+        const commit = (chosen) => {
+          edited = true;
+          cleared = false;
+          prev = "";
+          registerCustomExercise(chosen);
+          onSelect?.(chosen);
+        };
+
+        inputEl.addEventListener("input", (e) => {
+          edited = true;
+          onChange?.(e.target.value);
+          openCombo({ inputEl, anchorEl, onSelect: commit });
+        });
+
+        inputEl.addEventListener("focus", () => {
+          if (activeCombo?.blurTimer) clearTimeout(activeCombo.blurTimer);
+          if (inputEl.value.trim()) { prev = inputEl.value; cleared = true; edited = false; inputEl.value = ""; onChange?.(""); }
+          openCombo({ inputEl, anchorEl, onSelect: commit, showAll: true });
+          if (isBuilder()) {
+            const scrollContainer = inputEl.closest("#panel-builder .overflow-y-auto");
+            setTimeout(() => {
+              if (scrollContainer) {
+                const cRect = scrollContainer.getBoundingClientRect();
+                const iRect = anchorEl.getBoundingClientRect();
+                scrollContainer.scrollTop += (iRect.top - cRect.top) - 16;
+              } else {
+                inputEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              }
+              if (activeCombo?.popover) {
+                positionCombo(activeCombo.popover, anchorEl);
+                activeCombo.popover.scrollTop = 0;
+              }
+            }, 220);
+            scheduleSettleReposition();
+          }
+        });
+
+        inputEl.addEventListener("blur", () => {
+          const restore = prev;
+          const shouldRestore = cleared && !edited;
+          const timer = setTimeout(() => {
+            const active = document.activeElement;
+            if (!anchorEl.contains(active) && !activeCombo?.popover?.contains(active)) {
+              if (shouldRestore && !inputEl.value.trim() && restore.trim()) {
+                inputEl.value = restore;
+                onChange?.(restore);
+              } else if (inputEl.value.trim()) {
+                registerCustomExercise(inputEl.value.trim());
+              }
+              prev = cleared = edited = false;
+              closeCombo();
+            }
+          }, 180);
+          if (activeCombo?.inputEl === inputEl) activeCombo.blurTimer = timer;
+        });
+
+        pickerBtn?.addEventListener("pointerdown", (e) => e.preventDefault());
+        pickerBtn?.addEventListener("mousedown", (e) => e.preventDefault());
+        pickerBtn?.addEventListener("click", (e) => {
+          e.stopPropagation();
+          if (activeCombo?.blurTimer) clearTimeout(activeCombo.blurTimer);
+          if (!cleared && inputEl.value.trim()) prev = inputEl.value;
+          cleared = true; edited = false; inputEl.value = ""; onChange?.("");
+          inputEl.focus();
+          openCombo({ inputEl, anchorEl, onSelect: commit, showAll: true });
+          if (isBuilder()) {
+            const scrollContainer = inputEl.closest("#panel-builder .overflow-y-auto");
+            setTimeout(() => {
+              if (scrollContainer) {
+                const cRect = scrollContainer.getBoundingClientRect();
+                const iRect = anchorEl.getBoundingClientRect();
+                scrollContainer.scrollTop += (iRect.top - cRect.top) - 16;
+              } else {
+                inputEl.scrollIntoView({ block: "nearest", behavior: "smooth" });
+              }
+              if (activeCombo?.popover) {
+                positionCombo(activeCombo.popover, anchorEl);
+                activeCombo.popover.scrollTop = 0;
+              }
+            }, 220);
+            scheduleSettleReposition();
+          }
+        });
+      };
+
+      const openModal = (id) => $(id)?.classList.remove("hidden");
+      const closeModal = (id) => {
+        $(id)?.classList.add("hidden");
+        if (id === "routines-modal" || id === "exercise-modal") closeCombo();
+        if (id === "routines-modal") scheduleSelectedRoutineId = null;
+      };
+
+      let activeTab = "library";
+      let scheduleSelectedRoutineId = null;
+      let builderEditingId = null;
+      let builderExpandedDayIdx = null;
+      let builderNameEdited = false;
+      let libraryConfirmDeleteId = null;
+      let exModalCtx = { mode: "add", index: -1, dayIdx: -1, exIdx: -1 };
+
+      const summarizeRoutine = (r) => {
+        const visible = (r?.days || []).filter((d) => !d.hidden);
+        const rest = visible.filter((d) => d.isRest).length;
+        const ex = visible.reduce((sum, d) => sum + (d.exercises?.length || 0), 0);
+        return `${visible.length} days (${visible.length - rest} workout, ${rest} rest • ${ex} ex)`;
+      };
+
+      const updateActiveStrip = () => {
+        const active = getRoutineForWeek(state.week);
+        $("routines-active-name").textContent = active ? active.name : "None";
+        $("routines-week-context").textContent = `Viewing Week ${state.week}`;
+      };
+
+      const setRoutineTab = (tab) => {
+        activeTab = ["library", "builder", "schedule"].includes(tab) ? tab : "library";
+        for (const id of ["library", "builder", "schedule"]) {
+          const isActive = id === activeTab;
+          const btn = $(`tab-${id}`);
+          btn.setAttribute("aria-selected", String(isActive));
+          btn.className = isActive
+            ? "flex-1 h-8 rounded-lg bg-[#1E3A46] text-white border border-[#1E3A46] text-xs font-extrabold transition"
+            : "flex-1 h-8 rounded-lg bg-white text-[#1E3A46] border border-[#8FBCC1] hover:bg-[#DCEBEC] text-xs font-bold transition";
+          $(`panel-${id}`).classList.toggle("hidden", !isActive);
+        }
+        updateActiveStrip();
+        if (activeTab === "library") {
+          renderLibraryTab();
+          $("routines-footer-hint").textContent = "Edit any routine or Schedule to activate";
+        } else if (activeTab === "builder") {
+          renderBuilderTab();
+          $("routines-footer-hint").textContent = builderEditingId
+            ? "Editing routine — Save Changes updates it, or Save as New Routine adds a copy"
+            : "Save as New Routine adds a fresh entry to Library";
+        } else {
+          renderScheduleTab();
+          $("routines-footer-hint").textContent = "Assign routines from your Library to weeks";
+        }
+      };
+
+      const renderLibraryTab = () => {
+        const listEl = $("library-list");
+        const routines = Object.values(state.routines);
+        const activeRoutine = getRoutineForWeek(state.week);
+        $("library-count").textContent = String(routines.length);
+        listEl.innerHTML = "";
+
+        routines.forEach((routine) => {
+          const isActive = activeRoutine?.id === routine.id;
+          const card = document.createElement("div");
+          card.className = isActive
+            ? "rounded-xl bg-[#EEF6F7] border-2 border-[#8FBCC1] p-3 space-y-2"
+            : "rounded-xl bg-white border border-[#C9DCE0] p-3 space-y-2";
+
+          card.innerHTML = `
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-xs sm:text-sm font-extrabold text-[#1E3A46] truncate">${escapeHtml(routine.name)}</span>
+                ${isActive ? `<span class="px-1.5 py-0.5 rounded bg-[#3D5D66] text-white text-[9px] font-extrabold uppercase">Active (W${state.week})</span>` : ""}
+              </div>
+              <div class="text-[11px] text-[#3D5D66] mt-0.5">${summarizeRoutine(routine)}</div>
+            </div>
+          `;
+
+          const actions = document.createElement("div");
+          actions.className = "flex flex-wrap items-center gap-1.5";
+
+          const mkAction = (label, cls, disabled, onClick) => {
+            const b = document.createElement("button");
+            b.type = "button";
+            b.className = cls;
+            b.disabled = Boolean(disabled);
+            b.textContent = label;
+            b.addEventListener("click", onClick);
+            return b;
+          };
+
+          actions.appendChild(mkAction("Edit", "h-7 px-2.5 rounded-lg bg-[#3D5D66] hover:bg-[#1E3A46] text-white border border-[#2C4952] text-[11px] font-bold", false, () => {
+            builderEditingId = routine.id;
+            builderDraft = cloneRoutine(routine);
+            builderExpandedDayIdx = 0;
+            builderNameEdited = true;
+            setRoutineTab("builder");
+          }));
+
+          if (!isActive) {
+            actions.appendChild(mkAction("Set as Active", "h-7 px-2.5 rounded-lg bg-white hover:bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-[11px] font-bold", false, () => {
+              scheduleSelectedRoutineId = routine.id;
+              setRoutineTab("schedule");
+            }));
+          }
+
+          actions.appendChild(mkAction("Duplicate", "h-7 px-2.5 rounded-lg bg-[#EEF6F7] hover:bg-[#DCEBEC] text-[#1E3A46] border border-[#C9DCE0] text-[11px] font-semibold", false, () => {
+            const copyId = uid("routine");
+            const copy = cloneRoutine(routine);
+            copy.id = copyId;
+            copy.name = `${routine.name} (Copy)`;
+            state.routines[copyId] = copy;
+            saveState();
+            renderLibraryTab();
+          }));
+
+          actions.appendChild(mkAction("Delete", "h-7 px-2.5 rounded-lg bg-white hover:bg-[#D97A82]/15 text-[#9B2C3B] border border-[#D97A82]/60 disabled:opacity-40 text-[11px] font-semibold", routines.length <= 1, () => {
+            libraryConfirmDeleteId = routine.id;
+            renderLibraryTab();
+          }));
+
+          card.appendChild(actions);
+
+          if (libraryConfirmDeleteId === routine.id) {
+            const box = document.createElement("div");
+            box.className = "p-2 rounded-lg bg-[#D97A82]/15 border border-[#D97A82] flex items-center justify-between gap-2 text-[11px]";
+            box.innerHTML = `<span class="font-bold text-[#7F1D2D]">Delete "${escapeHtml(routine.name)}"?</span>`;
+            const btns = document.createElement("div");
+            btns.className = "flex items-center gap-1 shrink-0";
+            btns.append(
+              mkAction("Cancel", "h-6 px-2 rounded bg-white border border-[#8FBCC1] text-[#1E3A46] font-bold", false, () => { libraryConfirmDeleteId = null; renderLibraryTab(); }),
+              mkAction("Delete", "h-6 px-2 rounded bg-[#D97A82] border border-[#D97A82] text-white font-extrabold", false, () => {
+                delete state.routines[routine.id];
+                const remaining = Object.keys(state.routines);
+                state.routineOverrides = normalizeOverrides(state.routineOverrides.filter((o) => o.routineId !== routine.id), state.routines, remaining[0]);
+                state.activeRoutineId = state.routineOverrides[0].routineId;
+                if (builderEditingId === routine.id) { builderEditingId = null; builderDraft = null; }
+                libraryConfirmDeleteId = null;
+                saveState();
+                updateActiveStrip();
+                renderLibraryTab();
+                render();
+              })
+            );
+            box.appendChild(btns);
+            card.appendChild(box);
+          }
+
+          listEl.appendChild(card);
+        });
+      };
+
+      const initBuilderDraft = () => {
+        builderEditingId = null;
+        builderExpandedDayIdx = null;
+        builderNameEdited = false;
+        const tpl = "blank";
+        const days = TEMPLATE_META[tpl].days;
+        builderDraft = {
+          id: uid("draft"),
+          name: TEMPLATE_META[tpl].name,
+          startWeek: state.week,
+          days: buildTemplateDays(tpl, days, false, getRoutineForWeek(state.week))
+        };
+        $("builder-template").value = tpl;
+        $("builder-day-count").value = String(days);
+        $("builder-auto-rest").checked = false;
+        $("builder-name").value = builderDraft.name;
+      };
+
+      const renderBuilderTab = () => {
+        if (!builderDraft) initBuilderDraft();
+        const isEditing = Boolean(builderEditingId && state.routines[builderEditingId]);
+        $("builder-mode-banner").textContent = isEditing ? `Editing: ${state.routines[builderEditingId].name}` : "Building New Routine";
+        $("builder-name").value = builderDraft.name || "";
+        $("builder-day-count").value = String(clampDayCount(builderDraft.days.length || 1));
+        $("btn-builder-save-primary").textContent = isEditing ? "Save Changes" : "Save as New Routine";
+        $("btn-builder-save-copy").classList.toggle("hidden", !isEditing);
+
+        const listEl = $("builder-days-list");
+        listEl.innerHTML = "";
+        closeCombo();
+
+        const mkBtn = (html, cls, disabled, onClick) => {
+          const b = document.createElement("button");
+          b.type = "button";
+          b.className = cls;
+          b.disabled = Boolean(disabled);
+          b.innerHTML = html;
+          b.addEventListener("click", onClick);
+          return b;
+        };
+
+        builderDraft.days.forEach((dayObj, idx) => {
+          const isOpen = builderExpandedDayIdx === idx;
+          const card = document.createElement("div");
+          card.className = "rounded-xl bg-white border border-[#C9DCE0] overflow-hidden";
+
+          const row = document.createElement("div");
+          row.className = "px-2.5 py-1.5 flex items-center justify-between gap-1.5";
+          row.innerHTML = `
+            <div class="min-w-0 flex items-center gap-1.5">
+              <span class="px-1.5 py-0.5 rounded bg-[#3D5D66] text-white text-[10px] font-bold shrink-0">${escapeHtml(dayObj.short || `Day ${idx + 1}`)}</span>
+              <span class="text-xs font-bold truncate ${dayObj.hidden ? "text-[#7F9BA3] line-through" : "text-[#1E3A46]"}">${escapeHtml(dayObj.title || `WORKOUT ${idx + 1}`)}</span>
+            </div>
+          `;
+
+          const ctrls = document.createElement("div");
+          ctrls.className = "flex items-center gap-1 shrink-0";
+          ctrls.append(
+            mkBtn(`<span class="material-symbols-outlined text-[15px]">arrow_upward</span>`, "w-7 h-7 rounded-md border border-[#C9DCE0] text-[#3D5D66] disabled:opacity-30 flex items-center justify-center", idx === 0, () => {
+              [builderDraft.days[idx - 1], builderDraft.days[idx]] = [builderDraft.days[idx], builderDraft.days[idx - 1]];
+              builderExpandedDayIdx = idx - 1;
+              renderBuilderTab();
+            }),
+            mkBtn(`<span class="material-symbols-outlined text-[15px]">arrow_downward</span>`, "w-7 h-7 rounded-md border border-[#C9DCE0] text-[#3D5D66] disabled:opacity-30 flex items-center justify-center", idx === builderDraft.days.length - 1, () => {
+              [builderDraft.days[idx + 1], builderDraft.days[idx]] = [builderDraft.days[idx], builderDraft.days[idx + 1]];
+              builderExpandedDayIdx = idx + 1;
+              renderBuilderTab();
+            }),
+            mkBtn(isOpen ? "Done" : "Edit", "px-2.5 h-7 rounded-md border border-[#8FBCC1] text-[#1E3A46] text-[11px] font-bold hover:bg-[#EEF6F7]", false, () => {
+              builderExpandedDayIdx = isOpen ? null : idx;
+              renderBuilderTab();
+            }),
+            mkBtn("&times;", "w-7 h-7 rounded-md border border-[#D97A82]/60 text-[#9B2C3B] disabled:opacity-30 text-xs font-bold flex items-center justify-center", builderDraft.days.length <= 1, () => {
+              builderDraft.days.splice(idx, 1);
+              builderExpandedDayIdx = null;
+              renderBuilderTab();
+            })
+          );
+          row.appendChild(ctrls);
+          card.appendChild(row);
+
+          if (isOpen) {
+            const editor = document.createElement("div");
+            editor.className = "px-2.5 py-2 border-t border-[#C9DCE0] bg-white space-y-1.5";
+
+            const r1 = document.createElement("div");
+            r1.className = "grid grid-cols-[72px_minmax(0,1fr)] gap-1.5";
+            const shortIn = document.createElement("input");
+            shortIn.type = "text";
+            shortIn.value = dayObj.short || "";
+            shortIn.className = "gym-input h-8 rounded-lg border border-[#8FBCC1] px-2 text-xs font-semibold text-[#1E3A46]";
+            shortIn.addEventListener("input", (e) => { dayObj.short = e.target.value; });
+
+            const titleIn = document.createElement("input");
+            titleIn.type = "text";
+            titleIn.value = dayObj.title || "";
+            titleIn.className = "gym-input h-8 rounded-lg border border-[#8FBCC1] px-2 text-xs font-semibold text-[#1E3A46]";
+            titleIn.addEventListener("input", (e) => { dayObj.title = e.target.value; });
+            r1.append(shortIn, titleIn);
+            editor.appendChild(r1);
+
+            const r2 = document.createElement("div");
+            r2.className = "flex items-center gap-1.5";
+            const subIn = document.createElement("input");
+            subIn.type = "text";
+            subIn.value = dayObj.subtitle || "";
+            subIn.placeholder = "Subtitle (optional)";
+            subIn.className = "gym-input flex-1 min-w-0 h-8 rounded-lg border border-[#8FBCC1] px-2 text-xs text-[#1E3A46]";
+            subIn.addEventListener("input", (e) => { dayObj.subtitle = e.target.value; });
+
+            r2.append(
+              subIn,
+              mkBtn(dayObj.isRest ? "Rest" : "Workout", dayObj.isRest ? "h-8 px-2 rounded-lg bg-[#D97A82]/20 text-[#7F1D2D] border border-[#D97A82] text-[10.5px] font-bold" : "h-8 px-2 rounded-lg bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-[10.5px] font-bold", false, () => {
+                dayObj.isRest = !dayObj.isRest;
+                if (dayObj.isRest) { dayObj.title = "REST DAY"; dayObj.exercises = []; }
+                renderBuilderTab();
+              }),
+              mkBtn(dayObj.hidden ? "Shown" : "Hide", dayObj.hidden ? "h-8 px-2 rounded-lg bg-[#1E3A46] text-white border border-[#1E3A46] text-[10.5px] font-bold" : "h-8 px-2 rounded-lg bg-white text-[#3D5D66] border border-[#8FBCC1] text-[10.5px] font-bold", false, () => {
+                dayObj.hidden = !dayObj.hidden;
+                renderBuilderTab();
+              })
+            );
+            editor.appendChild(r2);
+
+            if (!dayObj.isRest) {
+              const exHdr = document.createElement("div");
+              exHdr.className = "flex items-center justify-between pt-0.5";
+              exHdr.innerHTML = `<span class="text-[9.5px] font-bold text-[#3D5D66] uppercase">EXERCISES (${dayObj.exercises.length})</span>`;
+              exHdr.appendChild(mkBtn("+ Add", "h-6 px-2 rounded-md bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-[10.5px] font-bold", false, () => {
+                dayObj.exercises.push({ id: uid(`b${idx}`), name: "", sets: 3, reps: "8–12" });
+                renderBuilderTab();
+              }));
+              editor.appendChild(exHdr);
+
+              dayObj.exercises.forEach((ex, exIdx) => {
+                const exRow = document.createElement("div");
+                exRow.className = "grid grid-cols-[minmax(0,1fr)_40px_54px_42px_26px] items-center gap-1";
+
+                const wrap = document.createElement("div");
+                wrap.className = "relative flex items-center min-w-0 h-8 rounded-md border border-[#8FBCC1] bg-white focus-within:ring-2 focus-within:ring-[#3D5D66]";
+                const nameIn = document.createElement("input");
+                nameIn.type = "text";
+                nameIn.autocomplete = "off";
+                nameIn.value = ex.name || "";
+                nameIn.placeholder = "Type or pick exercise";
+                nameIn.className = "combo-input gym-input flex-1 min-w-0 h-full bg-transparent px-2 pr-6 text-sm sm:text-xs font-semibold text-[#1E3A46] truncate focus:outline-none";
+                const pickBtn = document.createElement("button");
+                pickBtn.type = "button";
+                pickBtn.tabIndex = -1;
+                pickBtn.className = "absolute right-0 top-0 h-full w-6 flex items-center justify-center text-[#3D5D66]";
+                pickBtn.innerHTML = `<span class="material-symbols-outlined text-[15px]">expand_more</span>`;
+                attachCombo({
+                  inputEl: nameIn,
+                  pickerBtn: pickBtn,
+                  anchorEl: wrap,
+                  onChange: (v) => { ex.name = v; },
+                  onSelect: (chosen) => { ex.name = chosen; nameIn.value = chosen; }
+                });
+                wrap.append(nameIn, pickBtn);
+
+                const setsIn = document.createElement("input");
+                setsIn.type = "number";
+                setsIn.min = "1";
+                setsIn.max = "6";
+                setsIn.value = String(clampSetCount(ex.sets));
+                setsIn.className = "gym-input h-8 rounded-md border border-[#8FBCC1] px-1 text-center text-xs font-bold text-[#1E3A46]";
+                setsIn.addEventListener("input", (e) => { ex.sets = clampSetCount(e.target.value); });
+
+                const repsIn = document.createElement("input");
+                repsIn.type = "text";
+                repsIn.value = ex.reps || "8–12";
+                repsIn.className = "gym-input h-8 rounded-md border border-[#8FBCC1] px-1 text-center text-xs font-semibold text-[#1E3A46]";
+                repsIn.addEventListener("input", (e) => { ex.reps = e.target.value; });
+
+                exRow.append(
+                  wrap,
+                  setsIn,
+                  repsIn,
+                  mkBtn("Edit", "h-8 rounded-md bg-[#EEF6F7] text-[#1E3A46] border border-[#8FBCC1] text-[10.5px] font-bold", false, () => openExerciseModal({ mode: "builder-edit", dayIdx: idx, exIdx })),
+                  mkBtn("&times;", "w-[26px] h-8 rounded-md bg-[#D97A82]/15 text-[#9B2C3B] border border-[#D97A82]/60 text-xs font-bold", false, () => {
+                    dayObj.exercises.splice(exIdx, 1);
+                    renderBuilderTab();
+                  })
+                );
+                editor.appendChild(exRow);
+              });
+            }
+            card.appendChild(editor);
+          }
+          listEl.appendChild(card);
+        });
+      };
+
+      const saveBuilderDraft = ({ asNewCopy = false } = {}) => {
+        if (!builderDraft) return;
+        const name = ($("builder-name").value || builderDraft.name || "").trim() || "Untitled Routine";
+        builderDraft.name = name;
+        const days = hydrateDays(builderDraft.days);
+        days.forEach((d) => (d.exercises || []).forEach((ex) => registerCustomExercise(ex.name)));
+
+        if (!asNewCopy && builderEditingId && state.routines[builderEditingId]) {
+          state.routines[builderEditingId] = { ...state.routines[builderEditingId], name, days };
+          saveState();
+          render();
+          setRoutineTab("library");
+          return;
+        }
+
+        const freshId = uid("routine");
+        const freshName = asNewCopy && builderEditingId && state.routines[builderEditingId]?.name === name ? `${name} (Copy)` : name;
+        state.routines[freshId] = { id: freshId, name: freshName, startWeek: state.week, days };
+        builderEditingId = freshId;
+        builderDraft = cloneRoutine(state.routines[freshId]);
+        saveState();
+        setRoutineTab("library");
+      };
+
+      const syncScheduleConflict = () => {
+        const w = clampInt($("schedule-start-week").value, 1, 1e6, 1);
+        const sum = getWeekSummary(w);
+        const box = $("schedule-conflict-box");
+        if (!sum.totalItems) { box.classList.add("hidden"); return; }
+        const cleanW = getFirstCleanWeekAfter(w);
+        $("schedule-conflict-text").textContent = `Week ${w} has existing data (${sum.label}).`;
+        const cleanBtn = $("btn-schedule-clean-week");
+        cleanBtn.dataset.cleanWeek = String(cleanW);
+        cleanBtn.textContent = `Skip to Week ${cleanW}`;
+        box.classList.remove("hidden");
+      };
+
+      const renderScheduleTab = (preferredId = null) => {
+        const sel = $("schedule-routine-select");
+        const routines = Object.values(state.routines);
+        const active = getRoutineForWeek(state.week);
+        const targetId = preferredId || scheduleSelectedRoutineId || active?.id || routines[0]?.id || "";
+        sel.innerHTML = routines.map((r) => `<option value="${r.id}">${escapeHtml(r.name)}</option>`).join("");
+        if (targetId && state.routines[targetId]) sel.value = targetId;
+
+        syncScheduleConflict();
+
+        const overrides = normalizeOverrides(state.routineOverrides, state.routines, state.activeRoutineId);
+        $("schedule-timeline-list").innerHTML = overrides.map((ov, i) => {
+          const next = overrides[i + 1];
+          const range = next ? `Weeks ${ov.startWeek}–${next.startWeek - 1}` : `Week ${ov.startWeek}+`;
+          const isCurrent = ov.startWeek <= state.week && (!next || next.startWeek > state.week);
+          return `
+            <div class="px-3 py-2 rounded-lg bg-[#EEF6F7] border border-[#8FBCC1]/60 flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[11px] font-extrabold text-[#3D5D66]">${range}</div>
+                <div class="text-xs font-bold text-[#1E3A46] truncate">${escapeHtml(state.routines[ov.routineId]?.name || "Routine")}</div>
+              </div>
+              ${isCurrent ? `<span class="px-1.5 py-0.5 rounded bg-[#3D5D66] text-white text-[9px] font-extrabold uppercase shrink-0">Current</span>` : ""}
+            </div>
+          `;
+        }).join("");
+      };
+
+      const updateExercisePreview = () => {
+        const snap = findPrevSnapshot(state.week, state.day, $("ex-name-input").value);
+        if (!snap) { $("ex-history-preview").textContent = "No prior history for this exercise yet."; return; }
+        const summary = snap.sets.map((s, i) => (s.wt || s.reps ? `S${i + 1} ${s.wt || "?"}×${s.reps || "?"}` : null)).filter(Boolean).join(" · ");
+        $("ex-history-preview").textContent = `Last logged (W${snap.week} D${snap.day}): ${summary || "logged"}`;
+      };
+
+      const openExerciseModal = (ctx) => {
+        exModalCtx = { mode: "add", index: -1, dayIdx: -1, exIdx: -1, ...ctx };
+        if (exModalCtx.mode === "builder-edit" && builderDraft) {
+          const dayObj = builderDraft.days[exModalCtx.dayIdx];
+          const cur = dayObj.exercises[exModalCtx.exIdx];
+          $("ex-modal-title").textContent = `Edit Exercise (${dayObj.short})`;
+          $("ex-modal-subtitle").textContent = "Builder draft only until saved";
+          $("ex-name-input").value = cur.name || "";
+          $("ex-sets-input").value = String(clampSetCount(cur.sets));
+          $("ex-reps-input").value = cur.reps || "8–12";
+          $("ex-modal-submit").textContent = "Save to Draft";
+        } else {
+          const cur = exModalCtx.index >= 0 ? getDayExercises(state.week, state.day)[exModalCtx.index] : null;
+          $("ex-modal-title").textContent = exModalCtx.mode === "edit" ? `Edit Exercise (Week ${state.week} Day ${state.day})` : `Add Exercise (Week ${state.week} Day ${state.day})`;
+          $("ex-modal-subtitle").textContent = "Prescribed sets adjusts S1–SN rows";
+          $("ex-name-input").value = cur?.name || "";
+          $("ex-sets-input").value = String(clampSetCount(cur?.sets ?? 3));
+          $("ex-reps-input").value = cur?.reps || "8–12";
+          $("ex-modal-submit").textContent = exModalCtx.mode === "edit" ? "Save Changes" : "Add Exercise";
+        }
+        updateExercisePreview();
+        openModal("exercise-modal");
+      };
+
+      const render = () => {
+        const mainEl = $("app-main");
+        const prevScroll = mainEl.scrollTop;
+        const active = document.activeElement;
+        const focusMeta = active?.dataset?.exId
+          ? { exId: active.dataset.exId, setIdx: active.dataset.setIdx, field: active.dataset.field }
+          : null;
+
+        const routine = getRoutineForWeek(state.week);
+        $("week-number-label").textContent = String(state.week);
+        $("btn-prev-week").disabled = state.week <= 1;
+        $("btn-prev-mode").textContent = state.prevMode === "week" ? `Prev: Week ${Math.max(1, state.week - 1)}` : "Prev: by exercise";
+
+        const visibleDays = (routine?.days || DEFAULT_DAYS).filter((d) => !d.hidden);
+        const dayObj = visibleDays.find((d) => d.day === Number(state.day)) || visibleDays[0];
+        state.day = dayObj.day;
+
+        const nav = $("day-tabs");
+        nav.innerHTML = "";
+        visibleDays.forEach((d) => {
+          const isActive = d.day === state.day;
+          const btn = document.createElement("button");
+          btn.type = "button";
+          btn.className = isActive
+            ? "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#3D5D66] text-white border border-[#1E3A46]/40 text-[11px] font-extrabold"
+            : "shrink-0 whitespace-nowrap px-2.5 py-1 rounded-lg bg-[#EEF6F7] text-[#1E3A46] border border-[#C9DCE0] hover:bg-[#DCEBEC] text-[11px] font-semibold";
+          btn.textContent = (d.short || `Day ${d.day}`) + (hasCustomSchedule(state.week, d.day) ? " •" : "");
+          btn.addEventListener("click", () => { state.day = d.day; saveState(); render(); });
+          nav.appendChild(btn);
+        });
+
+        $("day-title").textContent = dayObj.title || "";
+        $("day-subtitle").textContent = dayObj.subtitle || "";
+        const customized = hasCustomSchedule(state.week, dayObj.day);
+        $("custom-badge").classList.toggle("hidden", !customized);
+        $("btn-reset-day-schedule").classList.toggle("hidden", !customized);
+
+        const exercises = getDayExercises(state.week, dayObj.day);
+        $("btn-copy-prev").disabled = !exercises.length;
+
+        const container = $("exercises-container");
+        const isRestOnly = dayObj.isRest && !exercises.length;
+        ["date-wrap", "day-actions", "session-notes-wrap"].forEach((id) => $(id).classList.toggle("hidden", isRestOnly));
+        $("rest-day-card").classList.toggle("hidden", !isRestOnly);
+
+        if (isRestOnly) { container.innerHTML = ""; return; }
+
+        $("day-date").value = state.dates?.[state.week]?.[dayObj.day] || "";
+        $("day-notes").value = state.notes?.[state.week]?.[dayObj.day] || "";
+        container.innerHTML = "";
+
+        exercises.forEach((ex, exIdx) => {
+          const targetSets = clampSetCount(ex.sets);
+          const nSets = targetSets + getExtraSets(state.week, ex.id, targetSets);
+          const block = document.createElement("div");
+          block.className = `exercise-block-grid text-[#0f172a] ${exIdx % 2 === 0 ? "bg-white" : "bg-[#f4f6f9]"}`;
+          block.style.gridTemplateRows = `repeat(${nSets}, minmax(38px, auto))`;
+
+          const exCell = document.createElement("div");
+          exCell.className = "exercise-merged-cell";
+          exCell.style.gridRow = `1 / span ${nSets}`;
+          exCell.innerHTML = `<div class="text-left text-[11.5px] leading-snug font-bold text-[#0f172a] break-words w-full">${escapeHtml(ex.name)}</div>`;
+
+          const acts = document.createElement("div");
+          acts.className = "mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] font-bold";
+
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "text-emerald-700 hover:underline";
+          editBtn.textContent = "Edit";
+          editBtn.addEventListener("click", () => openExerciseModal({ mode: "edit", index: exIdx }));
+
+          const rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.className = "text-rose-600 hover:underline";
+          rmBtn.textContent = "Remove";
+          rmBtn.addEventListener("click", () => {
+            const list = ensureCustomSchedule(state.week, dayObj.day);
+            showConfirm("Remove Exercise", `Remove "${ex.name}"?`, () => {
+              list.splice(exIdx, 1);
+              delete state.logs?.[state.week]?.[ex.id];
+              saveState();
+              render();
+            }, "Remove");
+          });
+
+          acts.append(editBtn, rmBtn);
+          exCell.appendChild(acts);
+          block.appendChild(exCell);
+
+          for (let s = 0; s < nSets; s++) {
+            const row = s + 1;
+            const isExtra = s >= targetSets;
+            const border = s < nSets - 1 ? "border-b border-[#C9DCE0]" : "";
+            const entry = getSetEntry(state.week, ex.id, s);
+            const prev = formatPrev(state.week, dayObj.day, ex, s);
+
+            const mkCell = (col, cls, txt) => {
+              const d = document.createElement("div");
+              d.className = `px-0.5 py-1 flex items-center justify-center border-l border-[#C9DCE0] ${border} ${cls}`;
+              d.style.gridColumn = String(col);
+              d.style.gridRow = String(row);
+              d.textContent = txt;
+              return d;
+            };
+
+            block.append(
+              mkCell(2, "text-[11px] font-bold text-[#1E3A46]", s === 0 ? String(targetSets) : ""),
+              mkCell(3, "text-[10px] font-semibold text-[#3D5D66] truncate", s === 0 ? ex.reps : ""),
+              mkCell(4, isExtra ? "text-[10px] font-extrabold text-[#7F1D2D] bg-[#D97A82]/20" : "text-[10px] font-bold text-[#1E3A46] bg-[#EEF6F7]", `S${s + 1}`)
+            );
+
+            const prevCell = document.createElement("div");
+            prevCell.className = `px-0.5 py-0.5 flex flex-col items-center justify-center border-l border-[#C9DCE0] ${border} leading-none tabular-nums`;
+            prevCell.style.gridColumn = "5";
+            prevCell.style.gridRow = String(row);
+            prevCell.innerHTML = `<span class="text-[10px] font-semibold text-[#3D5D66] truncate max-w-full">${prev.text}</span>${prev.source ? `<span class="text-[8px] font-bold text-white bg-[#3D5D66] px-1 rounded">${prev.source}</span>` : ""}`;
+            block.appendChild(prevCell);
+
+            const mkInput = (col, field, inputMode) => {
+              const wrap = document.createElement("div");
+              wrap.className = `w-full h-full min-h-[38px] border-l border-[#C9DCE0] ${border} flex items-center justify-center`;
+              wrap.style.gridColumn = String(col);
+              wrap.style.gridRow = String(row);
+              const inp = document.createElement("input");
+              inp.type = "number";
+              inp.inputMode = inputMode;
+              inp.step = inputMode === "decimal" ? "any" : "1";
+              inp.placeholder = "—";
+              inp.value = entry[field] ?? "";
+              inp.dataset.exId = ex.id;
+              inp.dataset.setIdx = String(s);
+              inp.dataset.field = field;
+              inp.className = "gym-input w-full h-full bg-transparent focus:bg-[#8FBCC1]/30 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-[#3D5D66] text-center text-xs font-bold text-[#1E3A46]";
+              inp.addEventListener("input", (e) => setSetEntry(state.week, dayObj.day, ex, s, field, e.target.value));
+              wrap.appendChild(inp);
+              return wrap;
+            };
+
+            block.append(mkInput(6, "wt", "decimal"), mkInput(7, "reps", "numeric"));
+          }
+
+          container.appendChild(block);
+        });
+
+        mainEl.scrollTop = prevScroll;
+        if (focusMeta) {
+          const restored = container.querySelector(`input[data-ex-id="${focusMeta.exId}"][data-set-idx="${focusMeta.setIdx}"][data-field="${focusMeta.field}"]`);
+          if (restored instanceof HTMLElement) restored.focus({ preventScroll: true });
+        }
+      };
+
+      const init = () => {
+        document.addEventListener("mousedown", (e) => {
+          if (activeCombo && !activeCombo.anchorEl.contains(e.target) && !activeCombo.popover.contains(e.target)) closeCombo();
+        });
+        window.addEventListener("resize", () => activeCombo && positionCombo(activeCombo.popover, activeCombo.anchorEl));
+        window.visualViewport?.addEventListener("resize", () => activeCombo && positionCombo(activeCombo.popover, activeCombo.anchorEl));
+        window.visualViewport?.addEventListener("scroll", () => activeCombo && positionCombo(activeCombo.popover, activeCombo.anchorEl));
+        document.addEventListener("scroll", (e) => {
+          if (activeCombo && !activeCombo.popover.contains(e.target)) positionCombo(activeCombo.popover, activeCombo.anchorEl);
+        }, true);
+
+        attachCombo({
+          inputEl: $("ex-name-input"),
+          pickerBtn: $("ex-name-picker-btn"),
+          anchorEl: $("ex-name-combo-wrap"),
+          onChange: updateExercisePreview,
+          onSelect: (chosen) => { $("ex-name-input").value = chosen; updateExercisePreview(); }
+        });
+
+        $("confirm-cancel-btn").addEventListener("click", closeConfirm);
+        $("confirm-ok-btn").addEventListener("click", () => { const cb = confirmCallback; closeConfirm(); cb?.(); });
+        document.addEventListener("click", (e) => {
+          const closeBtn = e.target.closest("[data-close-modal]");
+          if (closeBtn) closeModal(closeBtn.dataset.closeModal);
+          const tabBtn = e.target.closest("[data-routine-tab]");
+          if (tabBtn) setRoutineTab(tabBtn.dataset.routineTab);
+        });
+
+        $("btn-prev-week").addEventListener("click", () => { state.week = Math.max(1, state.week - 1); saveState(); render(); });
+        $("btn-next-week").addEventListener("click", () => { state.week += 1; saveState(); render(); });
+        $("btn-prev-mode").addEventListener("click", () => { state.prevMode = state.prevMode === "exercise" ? "week" : "exercise"; saveState(); render(); });
+
+        $("btn-week-jump").addEventListener("click", () => {
+          $("week-jump-input").value = String(state.week);
+          const chips = $("week-quick-chips");
+          chips.innerHTML = "";
+          const weeks = [...new Set([1, state.week, state.week + 1, ...Object.keys(state.logs).map(Number).filter(Boolean)])].sort((a, b) => a - b);
+          weeks.forEach((w) => {
+            const chip = document.createElement("button");
+            chip.type = "button";
+            chip.className = w === state.week
+              ? "px-2.5 py-1 rounded-lg bg-[#3D5D66] text-white border border-[#1E3A46]/40 text-xs font-extrabold"
+              : "px-2.5 py-1 rounded-lg bg-[#EEF6F7] text-[#1E3A46] border border-[#C9DCE0] text-xs font-semibold";
+            chip.textContent = `Week ${w}`;
+            chip.addEventListener("click", () => { closeModal("week-modal"); state.week = w; saveState(); render(); });
+            chips.appendChild(chip);
+          });
+          openModal("week-modal");
+        });
+
+        $("week-jump-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          state.week = clampInt($("week-jump-input").value, 1, 1e6, 1);
+          closeModal("week-modal");
+          saveState();
+          render();
+        });
+
+        $("day-date").addEventListener("change", (e) => {
+          state.dates[state.week] ||= {};
+          state.dates[state.week][state.day] = e.target.value;
+          getDayExercises(state.week, state.day).forEach((ex) => syncHistory(state.week, state.day, ex));
+          saveState();
+        });
+        $("day-notes").addEventListener("input", (e) => {
+          state.notes[state.week] ||= {};
+          state.notes[state.week][state.day] = e.target.value;
+          saveState();
+        });
+
+        $("btn-add-exercise").addEventListener("click", () => openExerciseModal({ mode: "add" }));
+        $("btn-rest-add-exercise").addEventListener("click", () => openExerciseModal({ mode: "add" }));
+        $("btn-rest-preview-d1").addEventListener("click", () => { state.day = 1; saveState(); render(); });
+        $("btn-reset-day-schedule").addEventListener("click", () => {
+          showConfirm("Reset Day Schedule", `Revert Week ${state.week} Day ${state.day} to routine default?`, () => {
+            delete state.schedules?.[state.week]?.[state.day];
+            saveState();
+            render();
+          }, "Reset");
+        });
+
+        $("btn-copy-prev").addEventListener("click", () => {
+          getDayExercises(state.week, state.day).forEach((ex) => {
+            const snap = findPrevSnapshot(state.week, state.day, ex.name);
+            if (!snap) return;
+            const total = getEffectiveSetCount(state.week, ex);
+            for (let s = 0; s < total; s++) {
+              const prev = snap.sets?.[s];
+              if (prev && (String(prev.wt ?? "").trim() || String(prev.reps ?? "").trim())) {
+                state.logs[state.week] ||= {};
+                state.logs[state.week][ex.id] ||= {};
+                const extra = getExtraSets(state.week, ex.id, clampSetCount(ex.sets));
+                state.logs[state.week][ex.id][s] = { wt: prev.wt, reps: prev.reps };
+                if (extra) state.logs[state.week][ex.id].__extraSets = extra;
+              }
+            }
+            syncHistory(state.week, state.day, ex);
+          });
+          saveState();
+          render();
+        });
+
+        $("btn-clear-day").addEventListener("click", () => {
+          const exs = getDayExercises(state.week, state.day);
+          if (!exs.length) return;
+          showConfirm(`Clear Week ${state.week} Day ${state.day}?`, "Erase logged weights and reps for today (extra sets are kept).", () => {
+            exs.forEach((ex) => {
+              const exLog = state.logs?.[state.week]?.[ex.id];
+              if (exLog) {
+                const extra = getExtraSets(state.week, ex.id, clampSetCount(ex.sets));
+                if (extra) state.logs[state.week][ex.id] = { __extraSets: extra };
+                else delete state.logs[state.week][ex.id];
+              }
+              const k = normalizeKey(ex.name);
+              if (state.history?.[k]) {
+                state.history[k] = state.history[k].filter((e) => !(e.week === state.week && e.day === state.day));
+              }
+            });
+            saveState();
+            render();
+          }, "Clear Day");
+        });
+
+        $("btn-backup").addEventListener("click", () => openModal("backup-modal"));
+        $("btn-a2hs").addEventListener("click", () => openModal("a2hs-modal"));
+        $("btn-routines").addEventListener("click", () => {
+          libraryConfirmDeleteId = null;
+          scheduleSelectedRoutineId = null;
+          $("schedule-start-week").value = String(state.week);
+          setRoutineTab("library");
+          openModal("routines-modal");
+        });
+
+        $("btn-library-new").addEventListener("click", () => { initBuilderDraft(); setRoutineTab("builder"); });
+        $("btn-builder-reset-new").addEventListener("click", () => { initBuilderDraft(); renderBuilderTab(); });
+        $("builder-name").addEventListener("input", (e) => { builderNameEdited = true; if (builderDraft) builderDraft.name = e.target.value; });
+
+        $("builder-template").addEventListener("change", (e) => {
+          const tpl = e.target.value;
+          const meta = TEMPLATE_META[tpl] || TEMPLATE_META.blank;
+          const autoRest = Boolean(meta.hasRest);
+          const count = clampDayCount(meta.days);
+          if (!builderDraft) initBuilderDraft();
+          $("builder-auto-rest").checked = autoRest;
+          $("builder-day-count").value = String(count);
+          builderDraft.days = buildTemplateDays(tpl, count, autoRest, getRoutineForWeek(state.week));
+          $("builder-day-count").value = String(clampDayCount(builderDraft.days.length));
+          if (!builderNameEdited && !builderEditingId) { builderDraft.name = meta.name; $("builder-name").value = meta.name; }
+          builderExpandedDayIdx = null;
+          renderBuilderTab();
+        });
+
+        $("builder-auto-rest").addEventListener("change", () => {
+          if (!builderDraft) initBuilderDraft();
+          const autoRest = $("builder-auto-rest").checked;
+          const current = hydrateDays(builderDraft.days);
+          if (autoRest) {
+            const base = current.slice(0, Math.min(MAX_DAYS - 1, clampDayCount(current.length))).map((d, i) => ({ ...d, day: i + 1, short: `Day ${i + 1}` }));
+            base.push(mkRest(base.length + 1));
+            builderDraft.days = base;
+          } else {
+            const trimmed = current.slice();
+            while (trimmed.length > 1 && trimmed[trimmed.length - 1]?.isRest) trimmed.pop();
+            builderDraft.days = trimmed.map((d, i) => ({ ...d, day: i + 1, short: `Day ${i + 1}` }));
+          }
+          $("builder-day-count").value = String(clampDayCount(builderDraft.days.length));
+          builderExpandedDayIdx = null;
+          renderBuilderTab();
+        });
+
+        $("builder-day-count").addEventListener("change", () => {
+          if (!builderDraft) initBuilderDraft();
+          const tpl = $("builder-template").value;
+          const total = clampDayCount($("builder-day-count").value);
+          const autoRest = $("builder-auto-rest").checked;
+          const base = autoRest ? Math.max(1, total - 1) : total;
+          builderDraft.days = buildTemplateDays(tpl, base, autoRest, getRoutineForWeek(state.week));
+          $("builder-day-count").value = String(clampDayCount(builderDraft.days.length));
+          builderExpandedDayIdx = null;
+          renderBuilderTab();
+        });
+
+        $("btn-builder-add-day").addEventListener("click", () => {
+          if (!builderDraft) initBuilderDraft();
+          const n = builderDraft.days.length + 1;
+          builderDraft.days.push(mkDay(n, `WORKOUT ${n}`, "", []));
+          builderExpandedDayIdx = builderDraft.days.length - 1;
+          renderBuilderTab();
+        });
+
+        $("btn-builder-save-primary").addEventListener("click", () => saveBuilderDraft({ asNewCopy: false }));
+        $("btn-builder-save-copy").addEventListener("click", () => saveBuilderDraft({ asNewCopy: true }));
+
+        $("schedule-routine-select").addEventListener("change", (e) => { scheduleSelectedRoutineId = e.target.value || null; });
+        $("schedule-start-week").addEventListener("input", syncScheduleConflict);
+        $("schedule-start-week").addEventListener("change", syncScheduleConflict);
+        $("btn-schedule-clean-week").addEventListener("click", (e) => {
+          const cleanW = clampInt(e.currentTarget.dataset.cleanWeek, 1, 1e6, getFirstCleanWeekAfter($("schedule-start-week").value));
+          $("schedule-start-week").value = String(cleanW);
+          $("schedule-clear-onward").checked = false;
+          syncScheduleConflict();
+        });
+        $("btn-schedule-apply").addEventListener("click", () => {
+          const routineId = $("schedule-routine-select").value;
+          if (!routineId || !state.routines[routineId]) return;
+          const startWeek = clampInt($("schedule-start-week").value, 1, 1e6, 1);
+          if (getWeekSummary(startWeek).totalItems && $("schedule-clear-onward").checked) clearFromWeekOnward(startWeek);
+          applyOverride(routineId, startWeek);
+          state.week = startWeek;
+          scheduleSelectedRoutineId = null;
+          $("schedule-clear-onward").checked = false;
+          saveState();
+          updateActiveStrip();
+          renderScheduleTab(routineId);
+          render();
+          closeModal("routines-modal");
+        });
+
+        $("exercise-form").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = canonicalizeExercise($("ex-name-input").value.trim());
+          const sets = clampSetCount($("ex-sets-input").value);
+          const reps = $("ex-reps-input").value.trim() || "8–12";
+          if (!name) return;
+          registerCustomExercise(name);
+
+          if (exModalCtx.mode === "builder-edit" && builderDraft) {
+            const cur = builderDraft.days[exModalCtx.dayIdx].exercises[exModalCtx.exIdx];
+            builderDraft.days[exModalCtx.dayIdx].exercises[exModalCtx.exIdx] = { id: cur.id, name, sets, reps };
+            closeModal("exercise-modal");
+            renderBuilderTab();
+            return;
+          }
+
+          const list = ensureCustomSchedule(state.week, state.day);
+          if (exModalCtx.mode === "edit" && exModalCtx.index >= 0) {
+            const old = list[exModalCtx.index];
+            list[exModalCtx.index] = { id: old.id, name, sets, reps };
+            syncHistory(state.week, state.day, list[exModalCtx.index]);
+          } else {
+            list.push({ id: uid(`w${state.week}d${state.day}`), name, sets, reps });
+          }
+          saveState();
+          closeModal("exercise-modal");
+          render();
+        });
+
+        const download = (filename, content, mime) => {
+          const a = document.createElement("a");
+          a.href = `data:${mime},${encodeURIComponent(content)}`;
+          a.download = filename;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+        };
+
+        $("btn-export-json").addEventListener("click", () => download(
+          `workout-tracker-${new Date().toISOString().slice(0, 10)}.json`,
+          JSON.stringify({ app: "WORKOUT TRACKER", version: 4, data: state }, null, 2),
+          "application/json"
+        ));
+
+        $("btn-export-csv").addEventListener("click", () => {
+          const rows = [["Week", "Routine", "Day", "Date", "Exercise", "Set", "Prev", "Wt", "Reps"]];
+          const weeks = [...new Set([1, state.week, ...Object.keys(state.logs).map(Number).filter(Boolean)])].sort((a, b) => a - b);
+          weeks.forEach((w) => {
+            const r = getRoutineForWeek(w);
+            (r?.days || []).forEach((d) => {
+              getDayExercises(w, d.day).forEach((ex) => {
+                const total = getEffectiveSetCount(w, ex);
+                for (let s = 0; s < total; s++) {
+                  const entry = getSetEntry(w, ex.id, s);
+                  const prev = formatPrev(w, d.day, ex, s);
+                  rows.push([w, r?.name || "", d.title, state.dates?.[w]?.[d.day] || "", ex.name, `S${s + 1}`, prev.text, entry.wt ?? "", entry.reps ?? ""]);
+                }
+              });
+            });
+          });
+          download(`workout-tracker-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r) => r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(",")).join("\n"), "text/csv");
+        });
+
+        $("import-json-input").addEventListener("change", (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          const reader = new FileReader();
+          reader.onload = () => {
+            try {
+              const parsed = JSON.parse(String(reader.result || "{}"));
+              const imported = parsed.data?.logs ? parsed.data : parsed;
+              if (!imported?.logs) return;
+              const fallback = createDefaultState();
+              const routines = Object.fromEntries(
+                Object.entries(imported.routines || fallback.routines).map(([id, r]) => [id, {
+                  id: r?.id || id,
+                  name: r?.name || "Routine",
+                  startWeek: clampInt(r?.startWeek, 1, 1e6, 1),
+                  days: hydrateDays(r?.days)
+                }])
+              );
+              const activeRoutineId = routines[imported.activeRoutineId] ? imported.activeRoutineId : Object.keys(routines)[0];
+              state = {
+                week: clampInt(imported.week, 1, 1e6, 1),
+                day: clampInt(imported.day, 1, MAX_DAYS, 1),
+                prevMode: imported.prevMode === "week" ? "week" : "exercise",
+                activeRoutineId,
+                routines,
+                routineOverrides: normalizeOverrides(imported.routineOverrides, routines, activeRoutineId),
+                schedules: normalizeSchedules(imported.schedules),
+                logs: imported.logs || {},
+                history: normalizeHistory(imported.history),
+                dates: imported.dates || {},
+                notes: imported.notes || {},
+                customExercises: normalizeCustomExercises(imported.customExercises)
+              };
+              saveState();
+              render();
+              closeModal("backup-modal");
+            } catch {
+              // Ignore malformed backup file
+            }
+          };
+          reader.readAsText(file);
+          e.target.value = "";
+        });
+
+        $("btn-reset-all").addEventListener("click", () => {
+          showConfirm("Wipe All Data?", "Permanently delete all routines, weeks, and logs?", () => {
+            state = createDefaultState();
+            storage.remove(STORAGE_KEY);
+            saveState();
+            closeModal("backup-modal");
+            render();
+          }, "Wipe Everything");
+        });
+
+        render();
+      };
+
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+      else init();
+    })();
+  </script>
+</body>
+</html>
