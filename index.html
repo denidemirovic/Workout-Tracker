@@ -1,0 +1,1401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#3D5D66" />
+  <title>Workout Tracker</title>
+  <style>
+    :root {
+      --bg-dark: #1E3A46;
+      --bg-teal: #3D5D66;
+      --bg-teal-deep: #2C4952;
+      --mint: #8FBCC1;
+      --mint-soft: #DCEBEC;
+      --coral: #D97A82;
+      --coral-ink: #9B2C3B;
+      --coral-deep: #7F1D2D;
+      --surface: #F7FAFB;
+      --surface-row: #EEF6F7;
+      --border: #C9DCE0;
+      --ink: #1E3A46;
+      --muted: #3D5D66;
+      --cols: minmax(0, 1.75fr) 34px 48px 38px 56px 52px 50px;
+      --radius: 8px;
+      --radius-lg: 14px;
+      --font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0;
+      height: 100dvh;
+      overflow: hidden;
+      overscroll-behavior-y: contain;
+      font-family: var(--font);
+      background: var(--surface-row);
+      color: var(--ink);
+    }
+
+    button, input, select, textarea { font: inherit; color: inherit; }
+    button { background: none; border: 0; cursor: pointer; padding: 0; }
+    button:disabled { opacity: 0.42; cursor: default; pointer-events: none; }
+
+    .hidden { display: none !important; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .stack { display: flex; flex-direction: column; gap: 10px; }
+    .stack-sm { display: flex; flex-direction: column; gap: 6px; }
+    .row { display: flex; align-items: center; gap: 6px; }
+    .row-wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+    .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+
+    /* Shell */
+    #app {
+      height: 100dvh;
+      width: 100%;
+      max-width: 672px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      background: var(--surface);
+      border-inline: 1px solid rgba(143, 188, 193, 0.55);
+    }
+
+    /* Sticky Header */
+    .sticky-hdr {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      flex-shrink: 0;
+      background: rgba(247, 250, 251, 0.97);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .topbar {
+      background: var(--bg-teal);
+      color: #fff;
+      padding: 10px 10px 9px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      border-bottom: 1px solid rgba(30, 58, 70, 0.3);
+    }
+    .topbar-brand { text-align: center; min-width: 0; }
+    .topbar-title {
+      margin: 0;
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      line-height: 1.1;
+    }
+    .topbar-sub {
+      margin: 2px 0 0;
+      font-size: 10px;
+      color: var(--mint-soft);
+    }
+    .topbar-actions {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .topbar-actions .btn {
+      height: 31px;
+      padding: 0 6px;
+      font-size: 11px;
+      width: 100%;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 4px;
+      border-radius: var(--radius);
+      padding: 5px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1.15;
+      white-space: nowrap;
+      transition: background 0.12s ease, transform 0.08s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-dark { background: var(--bg-dark); color: #fff; border: 1px solid rgba(255, 255, 255, 0.22); }
+    .btn-dark:hover { background: var(--bg-teal-deep); }
+    .btn-teal { background: var(--bg-teal); color: #fff; border: 1px solid var(--bg-teal-deep); }
+    .btn-teal:hover { background: var(--bg-dark); }
+    .btn-soft { background: var(--surface-row); color: var(--ink); border: 1px solid var(--mint); }
+    .btn-soft:hover { background: var(--mint-soft); }
+    .btn-white { background: #fff; color: var(--ink); border: 1px solid var(--mint); }
+    .btn-white:hover { background: var(--surface-row); }
+    .btn-danger-outline { background: #fff; color: var(--coral-ink); border: 1px solid rgba(217, 122, 130, 0.7); }
+    .btn-danger-outline:hover { background: rgba(217, 122, 130, 0.14); }
+    .btn-danger { background: var(--coral); color: #fff; border: 1px solid var(--coral); font-weight: 800; }
+    .btn-icon { width: 28px; height: 28px; padding: 0; }
+    .btn-lg { padding: 9px 12px; border-radius: 11px; font-size: 12px; }
+
+    /* Week Bar */
+    .weekbar {
+      padding: 7px 10px;
+      background: var(--surface-row);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .weekbar-left, .weekbar-right { display: flex; align-items: center; gap: 5px; min-width: 0; }
+    .prev-mode-btn {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--bg-dark);
+      background: rgba(143, 188, 193, 0.45);
+      border: 1px solid var(--mint);
+      padding: 5px 8px;
+      border-radius: var(--radius);
+      max-width: 132px;
+    }
+
+    /* Day Tabs */
+    .day-tabs {
+      display: flex;
+      gap: 5px;
+      padding: 7px 10px;
+      overflow-x: auto;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      scrollbar-width: none;
+    }
+    .day-tabs::-webkit-scrollbar { display: none; }
+    .day-tab {
+      flex-shrink: 0;
+      padding: 5px 10px;
+      border-radius: var(--radius);
+      font-size: 11px;
+      font-weight: 600;
+      background: var(--surface-row);
+      color: var(--ink);
+      border: 1px solid var(--border);
+    }
+    .day-tab.active {
+      background: var(--bg-teal);
+      color: #fff;
+      border-color: var(--bg-dark);
+      font-weight: 800;
+    }
+
+    /* Day Summary Bar */
+    .day-banner {
+      background: linear-gradient(180deg, #98C3C8 0%, var(--mint) 100%);
+      color: var(--bg-dark);
+      border-bottom: 1px solid rgba(61, 93, 102, 0.35);
+      padding: 8px 12px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .day-banner-info { min-width: 0; flex: 1; }
+    #day-title { font-size: 12.5px; font-weight: 800; }
+    #day-subtitle { font-size: 10.5px; color: var(--bg-teal-deep); margin-top: 1px; }
+    .date-wrap { display: flex; align-items: center; gap: 6px; font-size: 10.5px; font-weight: 700; }
+    #day-date {
+      height: 30px;
+      min-width: 126px;
+      border-radius: 7px;
+      border: 1px solid rgba(30, 58, 70, 0.35);
+      background: rgba(247, 250, 251, 0.96);
+      padding: 0 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* 7-Column Grid */
+    .grid-7 { display: grid; grid-template-columns: var(--cols); align-items: stretch; width: 100%; }
+    .grid-7 > * { min-width: 0; }
+    .grid-hdr {
+      background: var(--bg-teal);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border-bottom: 1px solid rgba(30, 58, 70, 0.4);
+    }
+    .grid-hdr > div {
+      padding: 6px 2px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .grid-hdr > div:first-child { justify-content: flex-start; padding-left: 8px; }
+    .grid-hdr > div + div { border-left: 1px solid rgba(255, 255, 255, 0.2); }
+    .grid-hdr > .col-in { background: var(--bg-teal-deep); }
+
+    /* Main Scroll Area */
+    #main { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 84px; }
+    .ex-block { border-bottom: 1px solid var(--border); background: #fff; }
+    .ex-block.alt { background: #F4F7F8; }
+    .ex-merged { grid-column: 1; padding: 9px 10px; display: flex; flex-direction: column; gap: 5px; }
+    .ex-name { font-size: 11.5px; font-weight: 700; line-height: 1.3; color: #0f172a; word-break: break-word; }
+    .ex-actions { display: flex; gap: 10px; font-size: 10px; font-weight: 700; }
+    .act-edit { color: #047857; }
+    .act-remove { color: #E11D48; }
+
+    .cell {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-left: 1px solid var(--border);
+      font-variant-numeric: tabular-nums;
+      padding: 2px;
+    }
+    .cell.div { border-bottom: 1px solid var(--border); }
+    .cell-sets { font-size: 11px; font-weight: 700; }
+    .cell-reps { font-size: 10px; font-weight: 600; color: var(--muted); }
+    .cell-set { font-size: 10px; font-weight: 700; background: var(--surface-row); }
+    .cell-prev { flex-direction: column; gap: 1px; line-height: 1.05; }
+    .prev-val { font-size: 10px; font-weight: 600; color: var(--muted); max-width: 100%; }
+    .prev-src { font-size: 8px; font-weight: 700; color: #fff; background: var(--bg-teal); padding: 1px 4px; border-radius: 3px; }
+    .cell-in { padding: 0; min-height: 38px; }
+    .set-input {
+      width: 100%;
+      height: 100%;
+      min-height: 38px;
+      border: 0;
+      background: transparent;
+      text-align: center;
+      font-size: 12px;
+      font-weight: 700;
+      outline: none;
+      -moz-appearance: textfield;
+    }
+    .set-input::-webkit-outer-spin-button,
+    .set-input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+    .set-input:focus { background: rgba(143, 188, 193, 0.28); box-shadow: inset 0 0 0 2px var(--bg-teal); }
+
+    .day-actions { padding: 12px; display: flex; gap: 8px; }
+    .day-actions .btn-add { flex: 1; }
+
+    .notes-wrap { padding: 4px 12px 16px; }
+    .notes-box { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px; }
+    .notes-label {
+      display: inline-block;
+      margin-bottom: 6px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: var(--bg-teal);
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    #day-notes {
+      width: 100%;
+      border-radius: var(--radius);
+      border: 1px solid var(--border);
+      background: var(--surface);
+      padding: 7px 10px;
+      font-size: 12px;
+      resize: vertical;
+    }
+
+    /* Modals */
+    .modal {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(30, 58, 70, 0.58);
+      backdrop-filter: blur(2px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 12px;
+    }
+    .modal.z-top { z-index: 70; }
+    .modal-card {
+      width: 100%;
+      max-width: 460px;
+      max-height: 90dvh;
+      border-radius: var(--radius-lg);
+      background: var(--surface);
+      border: 1px solid var(--mint);
+      box-shadow: 0 24px 48px rgba(30, 58, 70, 0.32);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+    }
+    .modal-card.wide { max-width: 660px; }
+    .modal-card.sm { max-width: 330px; }
+    .modal-hdr {
+      background: var(--bg-teal);
+      color: #fff;
+      padding: 10px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .modal-hdr h2 { margin: 0; font-size: 14px; font-weight: 800; }
+    .modal-hdr p { margin: 2px 0 0; font-size: 11px; color: var(--mint-soft); }
+    .modal-close {
+      width: 30px;
+      height: 30px;
+      border-radius: var(--radius);
+      background: var(--bg-dark);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .modal-body { padding: 12px 14px; overflow-y: auto; flex: 1; min-height: 0; }
+    .modal-ftr {
+      padding: 10px 14px;
+      background: #fff;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .label { display: block; font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--muted); margin-bottom: 3px; }
+    .input, .select {
+      width: 100%;
+      height: 34px;
+      border-radius: var(--radius);
+      border: 1px solid var(--mint);
+      background: #fff;
+      padding: 0 10px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .card { background: #fff; border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }
+    .card.active { background: var(--surface-row); border: 2px solid var(--mint); }
+    .badge { padding: 2px 6px; border-radius: 4px; background: var(--bg-teal); color: #fff; font-size: 9px; font-weight: 800; text-transform: uppercase; }
+    .notice {
+      padding: 9px 10px;
+      border-radius: var(--radius);
+      background: rgba(217, 122, 130, 0.14);
+      border: 1px solid var(--coral);
+      color: var(--coral-deep);
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .list-row {
+      width: 100%;
+      text-align: left;
+      padding: 9px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--surface-row);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .list-row:hover { background: var(--surface-row); }
+    .tpl-ex-row { display: grid; grid-template-columns: minmax(0, 1fr) 46px 56px 28px; gap: 5px; align-items: center; }
+
+    /* Toast */
+    #toast {
+      position: fixed;
+      left: 50%;
+      bottom: 16px;
+      transform: translateX(-50%);
+      z-index: 100;
+      background: var(--bg-dark);
+      color: #fff;
+      border: 1px solid rgba(255, 255, 255, 0.22);
+      border-radius: 999px;
+      padding: 7px 14px;
+      font-size: 11.5px;
+      font-weight: 700;
+      box-shadow: 0 10px 24px rgba(30, 58, 70, 0.3);
+      pointer-events: none;
+    }
+
+    @media (min-width: 640px) {
+      .topbar-title { font-size: 24px; }
+    }
+    @media (max-width: 768px) {
+      input, select, textarea { font-size: 16px !important; }
+      #day-date { font-size: 13px !important; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app">
+    <header class="sticky-hdr">
+      <div class="topbar">
+        <div class="topbar-brand">
+          <h1 class="topbar-title">WORKOUT TRACKER</h1>
+          <p id="save-status" class="topbar-sub">Local offline log • Auto-saved</p>
+        </div>
+        <div class="topbar-actions">
+          <button type="button" class="btn btn-dark" data-open="routines-modal">Manage Routines</button>
+          <button type="button" class="btn btn-dark" data-open="exercises-modal">Manage Exercises</button>
+          <button type="button" class="btn btn-dark" data-open="backup-modal">Backup</button>
+        </div>
+      </div>
+
+      <div class="weekbar">
+        <div class="weekbar-left">
+          <button id="btn-prev-week" type="button" class="btn btn-white btn-icon" aria-label="Previous week">&lsaquo;</button>
+          <button id="btn-week-jump" type="button" class="btn btn-white tabular">Week <span id="week-label">1</span></button>
+          <button id="btn-next-week" type="button" class="btn btn-white btn-icon" aria-label="Next week">&rsaquo;</button>
+          <button id="btn-prev-mode" type="button" class="prev-mode-btn truncate">Prev: by exercise</button>
+        </div>
+        <div class="weekbar-right">
+          <button id="btn-copy-prev" type="button" class="btn btn-teal">Copy Prev</button>
+          <button id="btn-clear-day" type="button" class="btn btn-danger-outline">Clear</button>
+        </div>
+      </div>
+
+      <nav id="day-tabs" class="day-tabs" aria-label="Days"></nav>
+
+      <div class="day-banner">
+        <div class="day-banner-info">
+          <div id="day-title" class="truncate"></div>
+          <div id="day-subtitle" class="truncate"></div>
+        </div>
+        <label class="date-wrap">
+          Date:
+          <input id="day-date" type="date" />
+        </label>
+      </div>
+
+      <div class="grid-7 grid-hdr">
+        <div>EXERCISE</div>
+        <div>SETS</div>
+        <div>REPS</div>
+        <div>SET</div>
+        <div>PREV</div>
+        <div class="col-in">WT</div>
+        <div class="col-in">REPS</div>
+      </div>
+    </header>
+
+    <main id="main">
+      <section id="exercises-list"></section>
+      <div class="day-actions">
+        <button id="btn-add-ex" type="button" class="btn btn-teal btn-lg btn-add">+ Add Exercise</button>
+        <button id="btn-reset-day" type="button" class="btn btn-white btn-lg hidden">Reset Day</button>
+      </div>
+      <section class="notes-wrap">
+        <div class="notes-box">
+          <label for="day-notes" class="notes-label">Session Notes</label>
+          <textarea id="day-notes" rows="2" placeholder="RPE, cues, equipment setup, sleep..."></textarea>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Routines Manager Modal -->
+  <div id="routines-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="routines-title">
+    <div class="modal-card wide">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="routines-title">Manage Routines</h2>
+          <p>Switch active routine, edit templates, and assign 7-day schedule</p>
+        </div>
+        <button type="button" class="modal-close" data-close="routines-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack">
+        <div class="row-between">
+          <div class="row" style="flex:1;min-width:0">
+            <label for="routine-select" class="label" style="margin:0;flex-shrink:0">Active</label>
+            <select id="routine-select" class="select"></select>
+          </div>
+          <button id="btn-new-routine" type="button" class="btn btn-teal">+ New Routine</button>
+        </div>
+
+        <div class="card stack-sm">
+          <div class="grid-2">
+            <div>
+              <label for="routine-name" class="label">Routine Name</label>
+              <input id="routine-name" type="text" class="input" />
+            </div>
+            <div>
+              <label for="routine-start-week" class="label">Schedule Start Week</label>
+              <input id="routine-start-week" type="number" min="1" step="1" class="input tabular" />
+            </div>
+          </div>
+          <div class="row-between">
+            <span style="font-size:11px;font-weight:700;color:var(--muted)">7-Day Template Schedule</span>
+            <button id="btn-save-routine" type="button" class="btn btn-teal">Save Routine &amp; Schedule</button>
+          </div>
+          <div id="routine-days-editor" class="stack-sm"></div>
+        </div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="btn btn-soft btn-lg" data-close="routines-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exercise Catalog Manager Modal -->
+  <div id="exercises-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="exercises-title">
+    <div class="modal-card">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="exercises-title">Manage Exercises</h2>
+          <p>Search catalog, add exercises, rename, or delete unused</p>
+        </div>
+        <button type="button" class="modal-close" data-close="exercises-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack">
+        <form id="catalog-add-form" class="row">
+          <input id="catalog-search" type="search" class="input" placeholder="Search or type new exercise name..." autocomplete="off" />
+          <button type="submit" class="btn btn-teal" style="height:34px">+ Add</button>
+        </form>
+        <div id="catalog-list" class="card" style="padding:0;max-height:52dvh;overflow-y:auto"></div>
+      </div>
+      <div class="modal-ftr">
+        <button type="button" class="btn btn-soft btn-lg" data-close="exercises-modal">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Exercise Detail Modal (Rename / Log-Gated Delete) -->
+  <div id="ex-detail-modal" class="modal z-top hidden" role="dialog" aria-modal="true" aria-labelledby="ex-detail-title">
+    <div class="modal-card sm">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="ex-detail-title">Exercise Details</h2>
+          <p id="ex-detail-sub"></p>
+        </div>
+        <button type="button" class="modal-close" data-close="ex-detail-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="ex-detail-form" class="modal-body stack">
+        <div>
+          <label for="ex-detail-name" class="label">Name</label>
+          <input id="ex-detail-name" type="text" required class="input" autocomplete="off" />
+        </div>
+        <div id="ex-detail-notice" class="notice hidden"></div>
+        <div class="row-between">
+          <button id="btn-ex-delete" type="button" class="btn btn-danger-outline btn-lg">Delete</button>
+          <button type="submit" class="btn btn-teal btn-lg">Rename</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add / Edit Exercise on Day Modal -->
+  <div id="ex-modal" class="modal z-top hidden" role="dialog" aria-modal="true" aria-labelledby="ex-modal-title">
+    <div class="modal-card sm">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="ex-modal-title">Add Exercise</h2>
+          <p>Updates current day prescription</p>
+        </div>
+        <button type="button" class="modal-close" data-close="ex-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="ex-form" class="modal-body stack">
+        <div>
+          <label for="ex-name" class="label">Exercise</label>
+          <input id="ex-name" type="text" list="ex-datalist" required class="input" autocomplete="off" />
+          <datalist id="ex-datalist"></datalist>
+        </div>
+        <div class="grid-2">
+          <div>
+            <label for="ex-sets" class="label">Sets (1–6)</label>
+            <input id="ex-sets" type="number" min="1" max="6" value="3" required class="input tabular" />
+          </div>
+          <div>
+            <label for="ex-reps" class="label">Target Reps</label>
+            <input id="ex-reps" type="text" value="8–12" required class="input" />
+          </div>
+        </div>
+        <div class="row" style="justify-content:flex-end">
+          <button type="button" class="btn btn-white btn-lg" data-close="ex-modal">Cancel</button>
+          <button type="submit" class="btn btn-teal btn-lg">Save</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Backup & Restore Modal -->
+  <div id="backup-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="backup-title">
+    <div class="modal-card sm">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="backup-title">Backup &amp; Restore</h2>
+          <p>JSON export, clipboard copy &amp; import</p>
+        </div>
+        <button type="button" class="modal-close" data-close="backup-modal" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body stack">
+        <div class="grid-2">
+          <button id="btn-export-json" type="button" class="btn btn-dark btn-lg">Download JSON</button>
+          <button id="btn-copy-json" type="button" class="btn btn-teal btn-lg">Copy JSON</button>
+        </div>
+        <div>
+          <label for="import-json" class="label">Import JSON Backup</label>
+          <input id="import-json" type="file" accept=".json,application/json" class="input" style="padding:6px;height:auto" />
+        </div>
+        <div class="row-between" style="border-top:1px solid var(--border);padding-top:10px">
+          <button id="btn-wipe-data" type="button" class="btn btn-danger-outline">Wipe Local Data</button>
+          <button type="button" class="btn btn-soft" data-close="backup-modal">Done</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Week Jump Modal -->
+  <div id="week-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="week-title">
+    <div class="modal-card sm">
+      <div class="modal-hdr">
+        <div>
+          <h2 id="week-title">Jump to Week</h2>
+          <p>Unlimited weeks</p>
+        </div>
+        <button type="button" class="modal-close" data-close="week-modal" aria-label="Close">&times;</button>
+      </div>
+      <form id="week-form" class="modal-body stack">
+        <div class="row">
+          <input id="week-input" type="number" min="1" step="1" required class="input tabular" />
+          <button type="submit" class="btn btn-teal" style="height:34px;padding:0 14px">Go</button>
+        </div>
+        <div id="week-chips" class="row-wrap"></div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="hidden" role="status" aria-live="polite"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "workout_tracker_clean_v1";
+      const MAX_SETS = 6;
+      const DAYS_COUNT = 7;
+
+      const CATALOG = Object.freeze([
+        "Assisted Pull-Ups", "Assisted Tricep Dips", "Barbell Bench Press", "Barbell Squat",
+        "Bulgarian Split Squat", "Cable Chest Fly (Low-Height)", "Cable Chest Fly (Mid-Height)",
+        "Cable Crunches", "Cable Face Pulls", "Cable Hammer Curls", "Cable Lateral Raises",
+        "Chest-Supported Row", "Chest-Supported T-Bar Row", "Close-Grip Bench Press",
+        "Dumbbell Lateral Raises", "EZ-Bar Curls", "Flat Dumbbell Press", "Flat Machine Chest Press",
+        "Hack Squat", "Hammer Curls", "Hanging Knee Raises", "Hip Abductor Machine",
+        "Hip Thrust Machine", "Incline Barbell Bench Press", "Incline Dumbbell Chest Press",
+        "Incline Smith Machine Bench Press", "Lat Pulldown", "Leg Extensions", "Leg Press",
+        "Lying Hamstring Curl", "Neutral-Grip Lat Pulldown", "Overhead Cable Tricep Extension",
+        "Pec Deck Fly", "Preacher Curl Machine", "Romanian Deadlift", "Rope Tricep Pushdown",
+        "Seated Calf Raises", "Seated Dumbbell Shoulder Press", "Seated Hamstring Curl",
+        "Seated Machine Shoulder Press", "Single-Arm Cable Row", "Standing Calf Raises",
+        "Straight-Arm Cable Pulldown", "Wide-Grip Lat Pulldown"
+      ]);
+
+      const DEFAULT_DAYS = [
+        { day: 1, short: "Day 1", title: "CHEST + BACK (Heavy)", subtitle: "Heavy compounds • Working sets", isRest: false, exercises: [
+          { id: "d1e1", name: "Incline Smith Machine Bench Press", sets: 3, reps: "6–8" },
+          { id: "d1e2", name: "Assisted Pull-Ups", sets: 3, reps: "6–10" },
+          { id: "d1e3", name: "Flat Machine Chest Press", sets: 2, reps: "8–10" },
+          { id: "d1e4", name: "Chest-Supported T-Bar Row", sets: 3, reps: "8–10" },
+          { id: "d1e5", name: "Cable Chest Fly (Mid-Height)", sets: 2, reps: "12–15" },
+          { id: "d1e6", name: "Single-Arm Cable Row", sets: 2, reps: "10–12" }
+        ]},
+        { day: 2, short: "Day 2", title: "LEGS A (Quad Focus)", subtitle: "Quad emphasis • Working sets", isRest: false, exercises: [
+          { id: "d2e1", name: "Hack Squat", sets: 3, reps: "6–10" },
+          { id: "d2e2", name: "Leg Press", sets: 2, reps: "10–12" },
+          { id: "d2e3", name: "Seated Hamstring Curl", sets: 3, reps: "8–12" },
+          { id: "d2e4", name: "Leg Extensions", sets: 2, reps: "12–15" },
+          { id: "d2e5", name: "Standing Calf Raises", sets: 4, reps: "10–15" },
+          { id: "d2e6", name: "Cable Crunches", sets: 3, reps: "12–15" }
+        ]},
+        { day: 3, short: "Day 3", title: "SHOULDERS + ARMS", subtitle: "Delts & arms • Volume", isRest: false, exercises: [
+          { id: "d3e1", name: "Seated Machine Shoulder Press", sets: 2, reps: "8–10" },
+          { id: "d3e2", name: "Cable Lateral Raises", sets: 4, reps: "12–20" },
+          { id: "d3e3", name: "Pec Deck Fly", sets: 3, reps: "12–20" },
+          { id: "d3e4", name: "Preacher Curl Machine", sets: 3, reps: "8–12" },
+          { id: "d3e5", name: "Overhead Cable Tricep Extension", sets: 3, reps: "10–12" },
+          { id: "d3e6", name: "Rope Tricep Pushdown", sets: 2, reps: "12–15" }
+        ]},
+        { day: 4, short: "Day 4", title: "CHEST + BACK (Hypertrophy)", subtitle: "Controlled reps • Working sets", isRest: false, exercises: [
+          { id: "d4e1", name: "Incline Dumbbell Chest Press", sets: 3, reps: "8–12" },
+          { id: "d4e2", name: "Neutral-Grip Lat Pulldown", sets: 3, reps: "8–12" },
+          { id: "d4e3", name: "Chest-Supported Row", sets: 3, reps: "10–12" },
+          { id: "d4e4", name: "Straight-Arm Cable Pulldown", sets: 2, reps: "12–15" }
+        ]},
+        { day: 5, short: "Day 5", title: "LEGS B (Posterior Chain)", subtitle: "Hamstrings & glutes • Working sets", isRest: false, exercises: [
+          { id: "d5e1", name: "Romanian Deadlift", sets: 2, reps: "8–10" },
+          { id: "d5e2", name: "Bulgarian Split Squat", sets: 3, reps: "8–10" },
+          { id: "d5e3", name: "Lying Hamstring Curl", sets: 3, reps: "10–12" },
+          { id: "d5e4", name: "Hip Thrust Machine", sets: 2, reps: "10–12" },
+          { id: "d5e5", name: "Seated Calf Raises", sets: 4, reps: "12–15" }
+        ]},
+        { day: 6, short: "Day 6", title: "ARMS + DELTS (Strength)", subtitle: "Heavy arms • Working sets", isRest: false, exercises: [
+          { id: "d6e1", name: "Seated Dumbbell Shoulder Press", sets: 2, reps: "8–10" },
+          { id: "d6e2", name: "EZ-Bar Curls", sets: 3, reps: "6–10" },
+          { id: "d6e3", name: "Close-Grip Bench Press", sets: 2, reps: "6–10" },
+          { id: "d6e4", name: "Cable Face Pulls", sets: 2, reps: "15–20" }
+        ]},
+        { day: 7, short: "Day 7", title: "REST DAY", subtitle: "Recovery • Mobility & hydration", isRest: true, exercises: [] }
+      ];
+
+      const $ = (id) => document.getElementById(id);
+      const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+      const norm = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+      const clampInt = (v, min, max, fb) => { const n = Number(v); return Number.isFinite(n) ? Math.min(max, Math.max(min, Math.floor(n))) : fb; };
+      const uid = (p) => `${p}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      const clone = (v) => structuredClone ? structuredClone(v) : JSON.parse(JSON.stringify(v));
+
+      /* Storage with in-memory fallback */
+      const mem = new Map();
+      let memoryOnly = false;
+      const readStorage = (k) => { try { return localStorage.getItem(k); } catch { memoryOnly = true; return mem.get(k) ?? null; } };
+      const writeStorage = (k, v) => { try { localStorage.setItem(k, v); } catch { memoryOnly = true; mem.set(k, v); } };
+      const clearStorage = (k) => { try { localStorage.removeItem(k); } catch { memoryOnly = true; } mem.delete(k); };
+
+      const toast = (() => {
+        let timer = null;
+        return (msg) => {
+          const el = $("toast");
+          el.textContent = msg;
+          el.classList.remove("hidden");
+          clearTimeout(timer);
+          timer = setTimeout(() => el.classList.add("hidden"), 2000);
+        };
+      })();
+
+      /* State Normalization & Migration */
+      const hydrateDays = (days) => {
+        const src = Array.isArray(days) && days.length ? days : DEFAULT_DAYS;
+        return Array.from({ length: DAYS_COUNT }, (_, i) => {
+          const d = src[i] || DEFAULT_DAYS[i] || { title: `WORKOUT ${i + 1}`, subtitle: "", isRest: false, exercises: [] };
+          const isRest = Boolean(d.isRest);
+          return {
+            day: i + 1,
+            short: `Day ${i + 1}`,
+            title: isRest ? "REST DAY" : (d.title || `WORKOUT ${i + 1}`),
+            subtitle: isRest ? "Recovery • Mobility & hydration" : (d.subtitle || ""),
+            isRest,
+            exercises: isRest ? [] : (d.exercises || []).map((ex, j) => ({
+              id: ex?.id || `d${i + 1}e${j + 1}`,
+              name: String(ex?.name || `Exercise ${j + 1}`).trim(),
+              sets: clampInt(ex?.sets, 1, MAX_SETS, 3),
+              reps: String(ex?.reps || "8–12").trim()
+            }))
+          };
+        });
+      };
+
+      const defaultState = () => {
+        const id = "routine_default";
+        return {
+          week: 1,
+          day: 1,
+          prevMode: "exercise",
+          activeRoutineId: id,
+          routines: { [id]: { id, name: "Chest/Back + Legs + Shoulders/Arms", startWeek: 1, days: hydrateDays(DEFAULT_DAYS) } },
+          schedule: [{ routineId: id, startWeek: 1 }],
+          overrides: {},
+          logs: {},
+          history: {},
+          dates: {},
+          notes: {},
+          customExercises: []
+        };
+      };
+
+      const normalizeState = (raw) => {
+        const base = defaultState();
+        if (!raw || typeof raw !== "object") return base;
+        const src = raw.data && typeof raw.data === "object" ? raw.data : raw;
+        const routines = {};
+        const rawR = src.routines && typeof src.routines === "object" ? src.routines : base.routines;
+        for (const [id, r] of Object.entries(rawR)) {
+          if (!r || typeof r !== "object") continue;
+          routines[id] = { id, name: String(r.name || "Routine").trim(), startWeek: clampInt(r.startWeek, 1, 1e6, 1), days: hydrateDays(r.days) };
+        }
+        if (!Object.keys(routines).length) Object.assign(routines, base.routines);
+        const activeRoutineId = routines[src.activeRoutineId] ? src.activeRoutineId : Object.keys(routines)[0];
+        const schedule = (Array.isArray(src.schedule) ? src.schedule : [])
+          .filter((s) => s && routines[s.routineId])
+          .map((s) => ({ routineId: s.routineId, startWeek: clampInt(s.startWeek, 1, 1e6, 1) }))
+          .sort((a, b) => a.startWeek - b.startWeek);
+        if (!schedule.length) schedule.push({ routineId: activeRoutineId, startWeek: 1 });
+        const catSet = new Set(CATALOG.map(norm));
+        const customMap = new Map();
+        (Array.isArray(src.customExercises) ? src.customExercises : []).forEach((n) => {
+          const c = String(n || "").trim(), k = norm(c);
+          if (k && !catSet.has(k) && !customMap.has(k)) customMap.set(k, c);
+        });
+        return {
+          week: clampInt(src.week, 1, 1e6, 1),
+          day: clampInt(src.day, 1, DAYS_COUNT, 1),
+          prevMode: src.prevMode === "week" ? "week" : "exercise",
+          activeRoutineId,
+          routines,
+          schedule,
+          overrides: src.overrides && typeof src.overrides === "object" ? src.overrides : {},
+          logs: src.logs && typeof src.logs === "object" ? src.logs : {},
+          history: src.history && typeof src.history === "object" ? src.history : {},
+          dates: src.dates && typeof src.dates === "object" ? src.dates : {},
+          notes: src.notes && typeof src.notes === "object" ? src.notes : {},
+          customExercises: [...customMap.values()].sort((a, b) => a.localeCompare(b))
+        };
+      };
+
+      let state = (() => {
+        try {
+          const raw = readStorage(STORAGE_KEY);
+          return raw ? normalizeState(JSON.parse(raw)) : defaultState();
+        } catch {
+          return defaultState();
+        }
+      })();
+
+      let saveTimer = null;
+      let dirty = false;
+      const flushSave = () => {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        dirty = false;
+        writeStorage(STORAGE_KEY, JSON.stringify(state));
+        const stamp = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        $("save-status").textContent = `${memoryOnly ? "Memory fallback" : "Local offline log"} • Auto-saved ${stamp}`;
+      };
+      const scheduleSave = () => {
+        dirty = true;
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(flushSave, 300);
+      };
+
+      /* Queries & Catalog Helpers */
+      const getRoutineForWeek = (w) => {
+        let chosen = state.activeRoutineId;
+        for (const item of state.schedule) {
+          if (item.startWeek <= w && state.routines[item.routineId]) chosen = item.routineId;
+        }
+        return state.routines[chosen] || Object.values(state.routines)[0];
+      };
+
+      const hasOverride = (w, d) => Array.isArray(state.overrides?.[w]?.[d]);
+      const getDayExercises = (w, d) => {
+        if (hasOverride(w, d)) return state.overrides[w][d];
+        const dayObj = getRoutineForWeek(w)?.days.find((x) => x.day === d);
+        return dayObj?.exercises || [];
+      };
+      const ensureOverride = (w, d) => {
+        const wm = (state.overrides[w] ||= {});
+        if (!Array.isArray(wm[d])) wm[d] = clone(getDayExercises(w, d));
+        return wm[d];
+      };
+
+      const getCatalogNames = () => {
+        const map = new Map();
+        const add = (n) => { const c = String(n || "").trim(), k = norm(c); if (k && !map.has(k)) map.set(k, c); };
+        CATALOG.forEach(add);
+        state.customExercises.forEach(add);
+        Object.values(state.routines).forEach((r) => r.days.forEach((d) => d.exercises.forEach((e) => add(e.name))));
+        return [...map.values()].sort((a, b) => a.localeCompare(b));
+      };
+
+      const ensureCustomExercise = (name) => {
+        const c = String(name || "").trim(), k = norm(c);
+        if (!k || CATALOG.some((x) => norm(x) === k)) return;
+        if (!state.customExercises.some((x) => norm(x) === k)) {
+          state.customExercises.push(c);
+          state.customExercises.sort((a, b) => a.localeCompare(b));
+        }
+      };
+
+      const isExerciseReferenced = (name) => {
+        const k = norm(name);
+        if (!k) return false;
+        const hist = state.history[k] || [];
+        if (hist.some((snap) => (snap.sets || []).some((s) => String(s?.wt ?? "").trim() || String(s?.reps ?? "").trim()))) return true;
+        const ids = new Set();
+        Object.values(state.routines).forEach((r) => r.days.forEach((d) => d.exercises.forEach((ex) => { if (norm(ex.name) === k) ids.add(ex.id); })));
+        Object.values(state.overrides).forEach((wm) => Object.values(wm || {}).forEach((list) => Array.isArray(list) && list.forEach((ex) => { if (norm(ex.name) === k) ids.add(ex.id); })));
+        return Object.values(state.logs).some((wm) => Object.entries(wm || {}).some(([id, exLog]) => ids.has(id) && Object.values(exLog || {}).some((s) => String(s?.wt ?? "").trim() || String(s?.reps ?? "").trim())));
+      };
+
+      const syncHistory = (w, d, ex) => {
+        const k = norm(ex.name);
+        if (!k) return;
+        const sets = Array.from({ length: clampInt(ex.sets, 1, MAX_SETS, 3) }, (_, i) => {
+          const s = state.logs?.[w]?.[ex.id]?.[i] || {};
+          return { wt: String(s.wt ?? ""), reps: String(s.reps ?? "") };
+        });
+        const hasData = sets.some((s) => s.wt.trim() || s.reps.trim());
+        const list = (state.history[k] ||= []);
+        const idx = list.findIndex((e) => e.week === w && e.day === d);
+        if (!hasData) { if (idx !== -1) list.splice(idx, 1); return; }
+        const snap = { week: w, day: d, date: state.dates?.[w]?.[d] || "", sets, updatedAt: Date.now() };
+        if (idx === -1) list.push(snap); else list[idx] = snap;
+        list.sort((a, b) => a.week - b.week || a.updatedAt - b.updatedAt);
+      };
+
+      const getPrevSet = (w, d, name, s) => {
+        const list = state.history[norm(name)] || [];
+        let snap = null;
+        if (state.prevMode === "week") {
+          snap = w > 1 ? (list.find((e) => e.week === w - 1 && e.day === d) || null) : null;
+        } else {
+          const prior = list.filter((e) => e.week < w || (e.week === w && e.day < d));
+          snap = prior.sort((a, b) => b.week - a.week || b.day - a.day)[0] || null;
+        }
+        const p = snap?.sets?.[s];
+        const wt = String(p?.wt ?? "").trim(), reps = String(p?.reps ?? "").trim();
+        if (!wt && !reps) return { text: "—", src: "" };
+        return { text: wt && reps ? `${wt}×${reps}` : (wt || reps), src: `W${snap.week}` };
+      };
+
+      /* Unified Modal Controller */
+      let lastFocus = null;
+      const openModal = (id) => {
+        lastFocus = document.activeElement;
+        $(id)?.classList.remove("hidden");
+        $(id)?.querySelector("input:not([type=file]),select,button.modal-close")?.focus({ preventScroll: true });
+      };
+      const closeModal = (id) => {
+        $(id)?.classList.add("hidden");
+        if (lastFocus?.isConnected) { lastFocus.focus({ preventScroll: true }); lastFocus = null; }
+      };
+
+      /* Renderers */
+      let currentExercises = [];
+      let editExIndex = -1;
+      let detailTargetName = "";
+      let draftRoutineId = null;
+      let draftDays = [];
+
+      const renderTracker = () => {
+        const routine = getRoutineForWeek(state.week);
+        $("week-label").textContent = String(state.week);
+        $("btn-prev-week").disabled = state.week <= 1;
+        $("btn-prev-mode").textContent = state.prevMode === "week" ? `Prev: Week ${Math.max(1, state.week - 1)}` : "Prev: by exercise";
+
+        $("day-tabs").innerHTML = routine.days.map((d) =>
+          `<button type="button" class="day-tab${d.day === state.day ? " active" : ""}" data-day="${d.day}">${esc(d.short + (hasOverride(state.week, d.day) ? " •" : ""))}</button>`
+        ).join("");
+
+        const dayObj = routine.days.find((d) => d.day === state.day) || routine.days[0];
+        state.day = dayObj.day;
+        $("day-title").textContent = dayObj.title;
+        $("day-subtitle").textContent = dayObj.subtitle;
+        $("btn-reset-day").classList.toggle("hidden", !hasOverride(state.week, dayObj.day));
+        $("day-date").value = state.dates?.[state.week]?.[dayObj.day] || "";
+        $("day-notes").value = state.notes?.[state.week]?.[dayObj.day] || "";
+
+        currentExercises = getDayExercises(state.week, dayObj.day);
+        $("btn-copy-prev").disabled = !currentExercises.length;
+
+        const frag = document.createDocumentFragment();
+        currentExercises.forEach((ex, i) => {
+          const sets = clampInt(ex.sets, 1, MAX_SETS, 3);
+          const block = document.createElement("div");
+          block.className = `grid-7 ex-block${i % 2 ? " alt" : ""}`;
+          block.style.gridTemplateRows = `repeat(${sets}, minmax(38px, auto))`;
+
+          let html = `<div class="ex-merged" style="grid-row:1 / span ${sets}">
+            <div class="ex-name">${esc(ex.name)}</div>
+            <div class="ex-actions">
+              <button type="button" class="act-edit" data-ex-act="edit" data-idx="${i}">Edit</button>
+              <button type="button" class="act-remove" data-ex-act="remove" data-idx="${i}">Remove</button>
+            </div>
+          </div>`;
+
+          for (let s = 0; s < sets; s++) {
+            const div = s < sets - 1 ? " div" : "";
+            const log = state.logs?.[state.week]?.[ex.id]?.[s] || {};
+            const prev = getPrevSet(state.week, dayObj.day, ex.name, s);
+            html += `
+              <div class="cell cell-sets${div}" style="grid-column:2;grid-row:${s + 1}">${s === 0 ? sets : ""}</div>
+              <div class="cell cell-reps truncate${div}" style="grid-column:3;grid-row:${s + 1}">${s === 0 ? esc(ex.reps) : ""}</div>
+              <div class="cell cell-set${div}" style="grid-column:4;grid-row:${s + 1}">S${s + 1}</div>
+              <div class="cell cell-prev${div}" style="grid-column:5;grid-row:${s + 1}"><span class="prev-val truncate">${esc(prev.text)}</span>${prev.src ? `<span class="prev-src">${esc(prev.src)}</span>` : ""}</div>
+              <div class="cell cell-in${div}" style="grid-column:6;grid-row:${s + 1}"><input type="number" inputmode="decimal" step="any" placeholder="—" value="${esc(log.wt ?? "")}" class="set-input" data-idx="${i}" data-s="${s}" data-f="wt" /></div>
+              <div class="cell cell-in${div}" style="grid-column:7;grid-row:${s + 1}"><input type="number" inputmode="numeric" step="1" placeholder="—" value="${esc(log.reps ?? "")}" class="set-input" data-idx="${i}" data-s="${s}" data-f="reps" /></div>`;
+          }
+          block.innerHTML = html;
+          frag.appendChild(block);
+        });
+        $("exercises-list").replaceChildren(frag);
+      };
+
+      const renderRoutinesModal = () => {
+        const list = Object.values(state.routines);
+        const activeId = draftRoutineId || getRoutineForWeek(state.week).id;
+        draftRoutineId = state.routines[activeId] ? activeId : list[0].id;
+        const routine = state.routines[draftRoutineId];
+        if (!draftDays.length) draftDays = clone(routine.days);
+
+        $("routine-select").innerHTML = list.map((r) => `<option value="${esc(r.id)}"${r.id === draftRoutineId ? " selected" : ""}>${esc(r.name)}</option>`).join("");
+        $("routine-name").value = routine.name;
+        $("routine-start-week").value = String(state.week);
+
+        $("routine-days-editor").innerHTML = draftDays.map((d, di) => `
+          <div class="card stack-sm">
+            <div class="row-between">
+              <div class="row" style="flex:1;min-width:0">
+                <span class="badge">${esc(d.short)}</span>
+                <input type="text" class="input" style="height:28px" value="${esc(d.title)}" data-d-idx="${di}" data-d-f="title" />
+              </div>
+              <button type="button" class="btn btn-soft" data-r-act="rest" data-d-idx="${di}">${d.isRest ? "Rest" : "Workout"}</button>
+              ${d.isRest ? "" : `<button type="button" class="btn btn-white" data-r-act="add-ex" data-d-idx="${di}">+ Ex</button>`}
+            </div>
+            ${d.isRest ? "" : d.exercises.map((ex, ei) => `
+              <div class="tpl-ex-row">
+                <input type="text" class="input" style="height:30px" list="ex-datalist" value="${esc(ex.name)}" data-d-idx="${di}" data-e-idx="${ei}" data-e-f="name" />
+                <input type="number" min="1" max="6" class="input tabular" style="height:30px;padding:0 4px;text-align:center" value="${ex.sets}" data-d-idx="${di}" data-e-idx="${ei}" data-e-f="sets" />
+                <input type="text" class="input" style="height:30px;padding:0 4px;text-align:center" value="${esc(ex.reps)}" data-d-idx="${di}" data-e-idx="${ei}" data-e-f="reps" />
+                <button type="button" class="btn btn-danger-outline btn-icon" data-r-act="del-ex" data-d-idx="${di}" data-e-idx="${ei}">&times;</button>
+              </div>
+            `).join("")}
+          </div>
+        `).join("");
+      };
+
+      const renderCatalog = () => {
+        const q = norm($("catalog-search").value);
+        const names = getCatalogNames().filter((n) => !q || norm(n).includes(q));
+        $("catalog-list").innerHTML = names.length
+          ? names.map((n) => `<button type="button" class="list-row" data-cat-name="${esc(n)}"><span class="truncate">${esc(n)}</span><span style="font-size:10px;color:var(--muted)">${isExerciseReferenced(n) ? "Logged" : "Unused"}</span></button>`).join("")
+          : `<div style="padding:14px;text-align:center;font-size:12px;color:var(--muted)">No matching exercises.</div>`;
+        $("ex-datalist").inner = "";
+        $("ex-datalist").innerHTML = getCatalogNames().map((n) => `<option value="${esc(n)}"></option>`).join("");
+      };
+
+      /* Event Wiring */
+      document.addEventListener("click", (e) => {
+        const openBtn = e.target.closest("[data-open]");
+        if (openBtn) {
+          const id = openBtn.dataset.open;
+          if (id === "routines-modal") { draftRoutineId = getRoutineForWeek(state.week).id; draftDays = clone(state.routines[draftRoutineId].days); renderRoutinesModal(); }
+          if (id === "exercises-modal") { $("catalog-search").value = ""; renderCatalog(); }
+          openModal(id);
+          return;
+        }
+        const closeBtn = e.target.closest("[data-close]");
+        if (closeBtn) return closeModal(closeBtn.dataset.close);
+        if (e.target.classList.contains("modal")) closeModal(e.target.id);
+      });
+
+      document.addEventListener("keydown", (e) => {
+        if (e.key !== "Escape") return;
+        for (const id of ["ex-detail-modal", "ex-modal", "routines-modal", "exercises-modal", "backup-modal", "week-modal"]) {
+          if (!$(id).classList.contains("hidden")) { closeModal(id); break; }
+        }
+      });
+
+      $("btn-prev-week").addEventListener("click", () => { state.week = Math.max(1, state.week - 1); flushSave(); renderTracker(); });
+      $("btn-next-week").addEventListener("click", () => { state.week += 1; flushSave(); renderTracker(); });
+      $("btn-prev-mode").addEventListener("click", () => { state.prevMode = state.prevMode === "exercise" ? "week" : "exercise"; flushSave(); renderTracker(); });
+
+      $("btn-week-jump").addEventListener("click", () => {
+        $("week-input").value = String(state.week);
+        const weeks = [...new Set([1, state.week, state.week + 1, ...Object.keys(state.logs).map(Number).filter(Boolean)])].sort((a, b) => a - b);
+        $("week-chips").innerHTML = weeks.map((w) => `<button type="button" class="btn ${w === state.week ? "btn-teal" : "btn-soft"}" data-jw="${w}">W${w}</button>`).join("");
+        openModal("week-modal");
+      });
+      $("week-chips").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-jw]");
+        if (!b) return;
+        state.week = Number(b.dataset.jw);
+        closeModal("week-modal");
+        flushSave();
+        renderTracker();
+      });
+      $("week-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        state.week = clampInt($("week-input").value, 1, 1e6, 1);
+        closeModal("week-modal");
+        flushSave();
+        renderTracker();
+      });
+
+      $("day-tabs").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-day]");
+        if (!b) return;
+        state.day = Number(b.dataset.day);
+        flushSave();
+        renderTracker();
+      });
+
+      $("day-date").addEventListener("change", (e) => {
+        (state.dates[state.week] ||= {})[state.day] = e.target.value;
+        currentExercises.forEach((ex) => syncHistory(state.week, state.day, ex));
+        flushSave();
+      });
+      $("day-notes").addEventListener("input", (e) => { (state.notes[state.week] ||= {})[state.day] = e.target.value; scheduleSave(); });
+
+      $("exercises-list").addEventListener("input", (e) => {
+        const t = e.target;
+        if (!t.matches(".set-input")) return;
+        const ex = currentExercises[Number(t.dataset.idx)];
+        if (!ex) return;
+        const entry = (((state.logs[state.week] ||= {})[ex.id] ||= {})[Number(t.dataset.s)] ||= { wt: "", reps: "" });
+        entry[t.dataset.f] = t.value;
+        syncHistory(state.week, state.day, ex);
+        scheduleSave();
+      });
+
+      $("exercises-list").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-ex-act]");
+        if (!b) return;
+        const idx = Number(b.dataset.idx);
+        const ex = currentExercises[idx];
+        if (!ex) return;
+        if (b.dataset.exAct === "edit") {
+          editExIndex = idx;
+          $("ex-modal-title").textContent = "Edit Exercise";
+          $("ex-name").value = ex.name;
+          $("ex-sets").value = String(ex.sets);
+          $("ex-reps").value = ex.reps;
+          openModal("ex-modal");
+        } else {
+          const list = ensureOverride(state.week, state.day);
+          list.splice(idx, 1);
+          delete state.logs?.[state.week]?.[ex.id];
+          flushSave();
+          renderTracker();
+          toast("Exercise removed");
+        }
+      });
+
+      $("btn-add-ex").addEventListener("click", () => {
+        editExIndex = -1;
+        $("ex-modal-title").textContent = "Add Exercise";
+        $("ex-name").value = "";
+        $("ex-sets").value = "3";
+        $("ex-reps").value = "8–12";
+        openModal("ex-modal");
+      });
+
+      $("ex-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = $("ex-name").value.trim();
+        if (!name) return;
+        ensureCustomExercise(name);
+        const sets = clampInt($("ex-sets").value, 1, MAX_SETS, 3);
+        const reps = $("ex-reps").value.trim() || "8–12";
+        const list = ensureOverride(state.week, state.day);
+        if (editExIndex >= 0 && list[editExIndex]) {
+          list[editExIndex] = { ...list[editExIndex], name, sets, reps };
+          syncHistory(state.week, state.day, list[editExIndex]);
+        } else {
+          list.push({ id: uid(`w${state.week}d${state.day}`), name, sets, reps });
+        }
+        closeModal("ex-modal");
+        flushSave();
+        renderTracker();
+        toast("Exercise saved");
+      });
+
+      $("btn-reset-day").addEventListener("click", () => {
+        delete state.overrides?.[state.week]?.[state.day];
+        flushSave();
+        renderTracker();
+        toast("Day reset to routine");
+      });
+
+      $("btn-copy-prev").addEventListener("click", () => {
+        currentExercises.forEach((ex) => {
+          const sets = clampInt(ex.sets, 1, MAX_SETS, 3);
+          for (let s = 0; s < sets; s++) {
+            const p = getPrevSet(state.week, state.day, ex.name, s);
+            if (p.text === "—") continue;
+            const [wt, reps] = p.text.split("×");
+            const entry = (((state.logs[state.week] ||= {})[ex.id] ||= {})[s] ||= { wt: "", reps: "" });
+            if (wt && !entry.wt) entry.wt = wt;
+            if (reps && !entry.reps) entry.reps = reps;
+          }
+          syncHistory(state.week, state.day, ex);
+        });
+        flushSave();
+        renderTracker();
+        toast("Copied previous sets");
+      });
+
+      $("btn-clear-day").addEventListener("click", () => {
+        currentExercises.forEach((ex) => {
+          delete state.logs?.[state.week]?.[ex.id];
+          const k = norm(ex.name);
+          if (state.history[k]) {
+            state.history[k] = state.history[k].filter((e) => !(e.week === state.week && e.day === state.day));
+            if (!state.history[k].length) delete state.history[k];
+          }
+        });
+        flushSave();
+        renderTracker();
+        toast("Day cleared");
+      });
+
+      /* Routines Manager Events */
+      $("routine-select").addEventListener("change", (e) => {
+        draftRoutineId = e.target.value;
+        draftDays = clone(state.routines[draftRoutineId].days);
+        renderRoutinesModal();
+      });
+      $("btn-new-routine").addEventListener("click", () => {
+        const id = uid("routine");
+        state.routines[id] = { id, name: "New Routine", startWeek: state.week, days: hydrateDays(DEFAULT_DAYS) };
+        draftRoutineId = id;
+        draftDays = clone(state.routines[id].days);
+        flushSave();
+        renderRoutinesModal();
+        toast("New routine created");
+      });
+      $("routine-days-editor").addEventListener("input", (e) => {
+        const t = e.target;
+        const d = draftDays[Number(t.dataset.dIdx)];
+        if (!d) return;
+        if (t.dataset.eIdx !== undefined) {
+          const ex = d.exercises[Number(t.dataset.eIdx)];
+          if (!ex) return;
+          if (t.dataset.eF === "sets") ex.sets = clampInt(t.value, 1, MAX_SETS, 3);
+          else ex[t.dataset.eF] = t.value;
+        } else if (t.dataset.dF) {
+          d[t.dataset.dF] = t.value;
+        }
+      });
+      $("routine-days-editor").addEventListener("click", (e) => {
+        const b = e.target.closest("[data-r-act]");
+        if (!b) return;
+        const d = draftDays[Number(b.dataset.dIdx)];
+        if (!d) return;
+        if (b.dataset.rAct === "rest") { d.isRest = !d.isRest; d.title = d.isRest ? "REST DAY" : `WORKOUT ${d.day}`; if (d.isRest) d.exercises = []; }
+        else if (b.dataset.rAct === "add-ex") d.exercises.push({ id: uid("tpl"), name: "Cable Chest Fly", sets: 3, reps: "10–12" });
+        else if (b.dataset.rAct === "del-ex") d.exercises.splice(Number(b.dataset.eIdx), 1);
+        renderRoutinesModal();
+      });
+      $("btn-save-routine").addEventListener("click", () => {
+        const r = state.routines[draftRoutineId];
+        if (!r) return;
+        r.name = $("routine-name").value.trim() || r.name;
+        r.days = hydrateDays(draftDays);
+        r.days.forEach((d) => d.exercises.forEach((ex) => ensureCustomExercise(ex.name)));
+        const startWeek = clampInt($("routine-start-week").value, 1, 1e6, state.week);
+        state.schedule = state.schedule.filter((s) => s.startWeek !== startWeek);
+        state.schedule.push({ routineId: r.id, startWeek });
+        state.schedule.sort((a, b) => a.startWeek - b.startWeek);
+        state.activeRoutineId = r.id;
+        state.week = startWeek;
+        flushSave();
+        renderTracker();
+        closeModal("routines-modal");
+        toast("Routine & schedule saved");
+      });
+
+      /* Catalog Manager Events */
+      $("catalog-search").addEventListener("input", renderCatalog);
+      $("catalog-add-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const name = $("catalog-search").value.trim();
+        if (!name) return;
+        ensureCustomExercise(name);
+        $("catalog-search").value = "";
+        flushSave();
+        renderCatalog();
+        toast("Added to catalog");
+      });
+      $("catalog-list").addEventListener("click", (e) => {
+        const row = e.target.closest("[data-cat-name]");
+        if (!row) return;
+        const name = row.dataset.catName;
+        detailTargetName = name;
+        const ref = isExerciseReferenced(name);
+        $("ex-detail-title").textContent = name;
+        $("ex-detail-sub").textContent = ref ? "Referenced in logs or routines" : "Unused exercise";
+        $("ex-detail-name").value = name;
+        $("ex-detail-notice").textContent = ref ? "Deletion is disabled while this exercise is referenced in logs or routines." : "";
+        $("ex-detail-notice").classList.toggle("hidden", !ref);
+        $("btn-ex-delete").disabled = ref;
+        openModal("ex-detail-modal");
+      });
+      $("ex-detail-form").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const next = $("ex-detail-name").value.trim();
+        if (!next || !detailTargetName) return;
+        const oldKey = norm(detailTargetName), nextKey = norm(next);
+        state.customExercises = state.customExercises.filter((x) => norm(x) !== oldKey);
+        ensureCustomExercise(next);
+        Object.values(state.routines).forEach((r) => r.days.forEach((d) => d.exercises.forEach((ex) => { if (norm(ex.name) === oldKey) ex.name = next; })));
+        Object.values(state.overrides).forEach((wm) => Object.values(wm || {}).forEach((list) => Array.isArray(list) && list.forEach((ex) => { if (norm(ex.name) === oldKey) ex.name = next; })));
+        if (oldKey !== nextKey && state.history[oldKey]) {
+          state.history[nextKey] = [...(state.history[nextKey] || []), ...state.history[oldKey]];
+          delete state.history[oldKey];
+        }
+        closeModal("ex-detail-modal");
+        flushSave();
+        renderCatalog();
+        renderTracker();
+        toast("Exercise renamed");
+      });
+      $("btn-ex-delete").addEventListener("click", () => {
+        if (!detailTargetName || isExerciseReferenced(detailTargetName)) return;
+        const k = norm(detailTargetName);
+        state.customExercises = state.customExercises.filter((x) => norm(x) !== k);
+        Object.values(state.routines).forEach((r) => r.days.forEach((d) => { d.exercises = d.exercises.filter((ex) => norm(ex.name) !== k); }));
+        closeModal("ex-detail-modal");
+        flushSave();
+        renderCatalog();
+        renderTracker();
+        toast("Exercise deleted");
+      });
+
+      /* Backup & Restore */
+      $("btn-export-json").addEventListener("click", () => {
+        const blob = new Blob([JSON.stringify({ app: "WORKOUT TRACKER", version: 1, data: state }, null, 2)], { type: "application/json" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `workout-tracker-${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast("JSON exported");
+      });
+      $("btn-copy-json").addEventListener("click", async () => {
+        const payload = JSON.stringify({ app: "WORKOUT TRACKER", version: 1, data: state }, null, 2);
+        try {
+          await navigator.clipboard.writeText(payload);
+        } catch {
+          const ta = Object.assign(document.createElement("textarea"), { value: payload });
+          document.body.appendChild(ta); ta.select(); document.execCommand("copy"); ta.remove();
+        }
+        toast("JSON copied");
+      });
+      $("import-json").addEventListener("change", async (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        try {
+          const parsed = JSON.parse(await file.text());
+          state = normalizeState(parsed);
+          flushSave();
+          renderTracker();
+          closeModal("backup-modal");
+          toast("Backup restored");
+        } catch {
+          toast("Invalid JSON backup");
+        }
+        e.target.value = "";
+      });
+      $("btn-wipe-data").addEventListener("click", () => {
+        state = defaultState();
+        clearStorage(STORAGE_KEY);
+        flushSave();
+        renderTracker();
+        closeModal("backup-modal");
+        toast("Local data wiped");
+      });
+
+      addEventListener("pagehide", () => { if (dirty) flushSave(); });
+      document.addEventListener("visibilitychange", () => { if (document.hidden && dirty) flushSave(); });
+
+      renderTracker();
+    })();
+  </script>
+</body>
+</html>
